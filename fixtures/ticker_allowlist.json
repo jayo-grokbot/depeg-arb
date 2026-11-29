@@ -1,0 +1,4480 @@
+{
+  "items": [
+    {
+      "venue": "binance",
+      "venue_symbol": "BTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BTC_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BTC_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "XBT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "XBTUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_XBTUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "BTC-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "BTC-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "BTC",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "BTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "BTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "BTC",
+      "market_type": "swap",
+      "canonical_id": "asset:btc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ETHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ETHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ETH_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ETH_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ETHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ETHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ETHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ETHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ETHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_ETHUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ETH-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ETH-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "ETH",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ETHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "ETH",
+      "market_type": "swap",
+      "canonical_id": "asset:eth"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "SOL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "SOLUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "SOL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "SOLUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "SOL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "SOL_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "SOL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "SOL_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "SOL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "SOLUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "SOL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "SOLUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "SOL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "SOLUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "SOL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "SOLUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "SOL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "SOLUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_SOLUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "SOL-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "SOL-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "SOL",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "SOL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "SOLUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "SOL",
+      "market_type": "swap",
+      "canonical_id": "asset:sol"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BNB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BNBUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BNB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BNBUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BNB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BNB_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BNB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BNB_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BNB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BNBUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BNB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BNBUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BNB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BNBUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BNB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BNBUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "BNB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "BNBUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_BNBUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "BNB-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "BNB-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "BNB",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "BNB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "BNBUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "BNB",
+      "market_type": "swap",
+      "canonical_id": "asset:bnb"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "XRP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "XRPUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "XRP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "XRPUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "XRP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "XRP_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "XRP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "XRP_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "XRP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "XRPUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "XRP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "XRPUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "XRP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "XRPUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "XRP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "XRPUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "XRP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "XRPUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_XRPUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "XRP-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "XRP-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "XRP",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "XRP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "XRPUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "XRP",
+      "market_type": "swap",
+      "canonical_id": "asset:xrp"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ADA/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ADAUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ADA/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ADAUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ADA/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ADA_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ADA/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ADA_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ADA/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ADAUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ADA/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ADAUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ADA/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ADAUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ADA/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ADAUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ADA/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ADAUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_ADAUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ADA-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ADA-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "ADA",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ADA/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ADAUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "ADA",
+      "market_type": "swap",
+      "canonical_id": "asset:ada"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "AVAX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "AVAXUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "AVAX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "AVAXUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "AVAX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "AVAX_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "AVAX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "AVAX_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "AVAX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "AVAXUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "AVAX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "AVAXUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "AVAX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "AVAXUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "AVAX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "AVAXUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "AVAX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "AVAXUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_AVAXUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "AVAX-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "AVAX-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "AVAX",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "AVAX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "AVAXUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "AVAX",
+      "market_type": "swap",
+      "canonical_id": "asset:avax"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "DOT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "DOTUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "DOT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "DOTUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "DOT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "DOT_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "DOT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "DOT_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "DOT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "DOTUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "DOT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "DOTUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "DOT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "DOTUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "DOT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "DOTUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "DOT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "DOTUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_DOTUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "DOT-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "DOT-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "DOT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "DOT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "DOTUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "DOT",
+      "market_type": "swap",
+      "canonical_id": "asset:dot"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LINK/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LINKUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LINK/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LINKUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LINK/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LINK_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LINK/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LINK_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LINK/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LINKUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LINK/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LINKUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LINK/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LINKUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LINK/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LINKUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "LINK/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "LINKUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_LINKUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "LINK-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "LINK-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "LINK",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "LINK/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "LINKUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "LINK",
+      "market_type": "swap",
+      "canonical_id": "asset:link"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "UNI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "UNIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "UNI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "UNIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "UNI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "UNI_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "UNI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "UNI_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "UNI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "UNIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "UNI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "UNIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "UNI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "UNIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "UNI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "UNIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "UNI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "UNIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_UNIUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "UNI-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "UNI-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "UNI",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "UNI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "UNIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "UNI",
+      "market_type": "swap",
+      "canonical_id": "asset:uni"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "AAVE/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "AAVEUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "AAVE/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "AAVEUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "AAVE/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "AAVE_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "AAVE/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "AAVE_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "AAVE/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "AAVEUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "AAVE/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "AAVEUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "AAVE/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "AAVEUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "AAVE/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "AAVEUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "AAVE/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "AAVEUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_AAVEUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "AAVE-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "AAVE-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "AAVE",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "AAVE/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "AAVEUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "AAVE",
+      "market_type": "swap",
+      "canonical_id": "asset:aave"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LTC_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LTC_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "LTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "LTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_LTCUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "LTC-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "LTC-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "LTC",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "LTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "LTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "LTC",
+      "market_type": "swap",
+      "canonical_id": "asset:ltc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BCH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BCHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BCH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "BCHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BCH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BCH_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BCH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "BCH_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BCH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BCHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BCH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "BCHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BCH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BCHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BCH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "BCHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "BCH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "BCHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_BCHUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "BCH-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "BCH-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "BCH",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "BCH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "BCHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "BCH",
+      "market_type": "swap",
+      "canonical_id": "asset:bch"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ATOM/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ATOMUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ATOM/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ATOMUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ATOM/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ATOM_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ATOM/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ATOM_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ATOM/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ATOMUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ATOM/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ATOMUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ATOM/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ATOMUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ATOM/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ATOMUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ATOM/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ATOMUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_ATOMUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ATOM-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ATOM-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "ATOM",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ATOM/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ATOMUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "ATOM",
+      "market_type": "swap",
+      "canonical_id": "asset:atom"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "NEAR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "NEARUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "NEAR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "NEARUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "NEAR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "NEAR_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "NEAR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "NEAR_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "NEAR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "NEARUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "NEAR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "NEARUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "NEAR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "NEARUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "NEAR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "NEARUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "NEAR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "NEARUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_NEARUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "NEAR-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "NEAR-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "NEAR",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "NEAR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "NEARUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "NEAR",
+      "market_type": "swap",
+      "canonical_id": "asset:near"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "APT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "APTUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "APT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "APTUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "APT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "APT_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "APT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "APT_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "APT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "APTUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "APT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "APTUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "APT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "APTUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "APT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "APTUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "APT/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "APTUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_APTUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "APT-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "APT-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "APT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "APT/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "APTUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "APT",
+      "market_type": "swap",
+      "canonical_id": "asset:apt"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "SUI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "SUIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "SUI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "SUIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "SUI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "SUI_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "SUI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "SUI_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "SUI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "SUIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "SUI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "SUIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "SUI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "SUIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "SUI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "SUIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "SUI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "SUIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_SUIUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "SUI-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "SUI-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "SUI",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "SUI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "SUIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "SUI",
+      "market_type": "swap",
+      "canonical_id": "asset:sui"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "TON/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "TONUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "TON/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "TONUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "TON/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "TON_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "TON/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "TON_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "TON/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "TONUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "TON/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "TONUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "TON/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "TONUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "TON/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "TONUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "TON/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "TONUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_TONUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "TON-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "TON-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "TON",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "TON/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "TONUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "TON",
+      "market_type": "swap",
+      "canonical_id": "asset:ton"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "TRX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "TRXUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "TRX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "TRXUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "TRX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "TRX_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "TRX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "TRX_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "TRX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "TRXUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "TRX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "TRXUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "TRX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "TRXUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "TRX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "TRXUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "TRX/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "TRXUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_TRXUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "TRX-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "TRX-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "TRX",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "TRX/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "TRXUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "TRX",
+      "market_type": "swap",
+      "canonical_id": "asset:trx"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ETC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ETCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ETC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ETCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ETC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ETC_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ETC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ETC_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ETC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ETCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ETC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ETCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ETC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ETCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ETC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ETCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ETC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ETCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_ETCUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ETC-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ETC-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "ETC",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ETC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ETCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "ETC",
+      "market_type": "swap",
+      "canonical_id": "asset:etc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "FIL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "FILUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "FIL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "FILUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "FIL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "FIL_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "FIL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "FIL_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "FIL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "FILUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "FIL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "FILUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "FIL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "FILUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "FIL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "FILUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "FIL/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "FILUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_FILUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "FIL-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "FIL-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "FIL",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "FIL/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "FILUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "FIL",
+      "market_type": "swap",
+      "canonical_id": "asset:fil"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ARB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ARBUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ARB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "ARBUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ARB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ARB_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ARB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "ARB_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ARB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ARBUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ARB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "ARBUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ARB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ARBUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ARB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "ARBUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ARB/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "ARBUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_ARBUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ARB-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "ARB-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "ARB",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ARB/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "ARBUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "ARB",
+      "market_type": "swap",
+      "canonical_id": "asset:arb"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "OP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "OPUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "OP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "OPUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "OP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "OP_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "OP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "OP_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "OP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "OPUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "OP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "OPUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "OP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "OPUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "OP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "OPUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "OP/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "OPUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_OPUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "OP-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "OP-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "OP",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "OP/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "OPUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "OP",
+      "market_type": "swap",
+      "canonical_id": "asset:op"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LDO/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LDOUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LDO/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "LDOUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LDO/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LDO_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LDO/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "LDO_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LDO/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LDOUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LDO/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "LDOUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LDO/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LDOUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LDO/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "LDOUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "LDO/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "LDOUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_LDOUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "LDO-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "LDO-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "LDO",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "LDO/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "LDOUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "LDO",
+      "market_type": "swap",
+      "canonical_id": "asset:ldo"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "CRV/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "CRVUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "CRV/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "CRVUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "CRV/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "CRV_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "CRV/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "CRV_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "CRV/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "CRVUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "CRV/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "CRVUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "CRV/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "CRVUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "CRV/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "CRVUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "CRV/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "CRVUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_CRVUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "CRV-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "CRV-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "CRV",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "CRV/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "CRVUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "CRV",
+      "market_type": "swap",
+      "canonical_id": "asset:crv"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "MKR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "MKRUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "MKR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "MKRUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "MKR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "MKR_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "MKR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "MKR_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "MKR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "MKRUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "MKR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "MKRUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "MKR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "MKRUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "MKR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "MKRUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "MKR/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "MKRUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_MKRUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "MKR-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "MKR-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "MKR",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "MKR/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "MKRUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "MKR",
+      "market_type": "swap",
+      "canonical_id": "asset:mkr"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "USDC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "USDCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "USDC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "USDCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "USDC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "USDC_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "USDC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "USDC_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "USDC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "USDCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "USDC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "USDCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "USDC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "USDCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "USDC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "USDCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "USDC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "USDCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_USDCUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "USDC-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "USDC-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "USDC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "USDCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:usdc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "DAI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "DAIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "DAI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "DAIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "DAI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "DAI_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "DAI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "DAI_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "DAI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "DAIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "DAI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "DAIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "DAI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "DAIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "DAI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "DAIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "DAI/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "DAIUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_DAIUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "DAI-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "DAI-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "DAI/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "DAIUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:dai"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "WETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "WETHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "WETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "WETHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "WETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "WETH_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "WETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "WETH_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "WETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "WETHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "WETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "WETHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "WETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "WETHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "WETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "WETHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "WETH/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "WETHUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_WETHUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "WETH-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "WETH-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "WETH",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "WETH/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "WETHUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "WETH",
+      "market_type": "swap",
+      "canonical_id": "asset:weth"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "WBTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "WBTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "WBTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "binance",
+      "venue_symbol": "WBTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "WBTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "WBTC_USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "WBTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "gate",
+      "venue_symbol": "WBTC_USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "WBTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "WBTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "WBTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "bitget",
+      "venue_symbol": "WBTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "WBTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "WBTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "WBTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "bybit",
+      "venue_symbol": "WBTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "WBTC/USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "WBTCUSDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "kraken",
+      "venue_symbol": "PF_WBTCUSD",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "WBTC-USDT",
+      "market_type": "spot",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "okx",
+      "venue_symbol": "WBTC-USDT-SWAP",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "hyperliquid",
+      "venue_symbol": "WBTC",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "WBTC/USDT:USDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "aster",
+      "venue_symbol": "WBTCUSDT",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    },
+    {
+      "venue": "lighter",
+      "venue_symbol": "WBTC",
+      "market_type": "swap",
+      "canonical_id": "asset:wbtc"
+    }
+  ]
+}

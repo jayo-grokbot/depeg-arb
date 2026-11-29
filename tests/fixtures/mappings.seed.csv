@@ -1,0 +1,2 @@
+canonical_id,venue,market_type,venue_symbol,venue_instrument_id,base_native,quote_native,chain,contract,pair_address,dex_id,confidence,status,evidence,source,updated_at
+asset:btc,binance,spot,BTC/USDT,BTCUSDT,BTC,USDT,,,,,canonical,active,seed|ticker_allowlist,seed,

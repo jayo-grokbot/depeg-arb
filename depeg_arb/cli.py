@@ -1,0 +1,215 @@
+"""CLI: probe | update-mappings | scan | fetch."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from .config import ALL_VENUES, DEFAULT_TZ, load_config
+from .models import jsonable
+from .pipeline import fetch_once, load_app, make_strategy, run_scan, run_update_mappings, save_json
+from .probe import run_probe
+from .logutil import echo, log_event, setup_from_config, setup_logging
+from .scan.alerts import print_report
+
+
+def _now_label(tz_name: str = DEFAULT_TZ) -> str:
+    now = datetime.now(ZoneInfo(tz_name))
+    return now.strftime("%Y%m%d_%H%M%S") + "_" + tz_name.replace("/", "-")
+
+
+def cmd_probe(args) -> int:
+    payload = run_probe(timeout=float(args.timeout or 20), https_proxy=args.https_proxy)
+    dest = Path(args.output) if args.output else Path(__file__).resolve().parents[1] / "data" / "live_probe.json"
+    save_json(dest, payload)
+    echo(f"probe written -> {dest}")
+    rows = payload.get("results") or []
+    for r in rows:
+        sample = r.get("sample") or {}
+        price = sample.get("price")
+        extra = f"  sample={sample.get('symbol')} {price}" if sample else ""
+        echo(f"  {r.get('venue'):12} {r.get('ok')} HTTP {r.get('status')} {r.get('endpoint')}{extra}")
+        if r.get("error"):
+            echo(f"               {r.get('error')[:200]}")
+    ok = any(r.get("ok") for r in rows)
+    return 0 if ok else 2
+
+
+def cmd_fetch(args) -> int:
+    cfg, table = load_app(args.config)
+    result = fetch_once(cfg, table)
+    dest = Path(args.output) if args.output else cfg.output_dir / "last_quotes.json"
+    payload = {
+        "fetched_at": result.fetched_at,
+        "n": len(result.quotes),
+        "per_venue": [
+            {
+                "venue": v.venue,
+                "quotes": len(v.quotes),
+                "requested": v.requested,
+                "skipped_not_listed": v.skipped_not_listed,
+                "listed": v.listed,
+                "error": v.error,
+                "elapsed_ms": v.elapsed_ms,
+            }
+            for v in result.per_venue
+        ],
+        "quotes": [jsonable(q) for q in result.quotes],
+    }
+    save_json(dest, payload)
+    echo(f"fetched {len(result.quotes)} quotes -> {dest}")
+    for v in result.per_venue:
+        flag = "OK" if not v.error or v.quotes else "ERR"
+        echo(f"  {v.venue:12} {flag} quotes={len(v.quotes):4} requested={v.requested} skipped={v.skipped_not_listed} {v.elapsed_ms}ms {v.error or ''}")
+    return 0
+
+
+def cmd_update(args) -> int:
+    cfg, table = load_app(args.config)
+    summary = run_update_mappings(cfg, table, dry_run=bool(args.dry_run), apply_volume=not args.skip_volume)
+    dest = Path(args.output) if args.output else cfg.output_dir / "last_update_mappings.json"
+    save_json(dest, summary)
+    prop = summary.get("proposal") or {}
+    echo(
+        f"update-mappings dry_run={summary.get('dry_run')}  "
+        f"new_canonical={prop.get('new_canonical')} new_mappings={prop.get('new_mappings')} "
+        f"delisted={prop.get('delisted')} renames={prop.get('renames')} "
+        f"review={prop.get('review')} unchanged={prop.get('unchanged')} "
+        f"ignored_unmapped={prop.get('ignored_unmapped')} "
+        f"name_and_price_proximity={prop.get('name_and_price_proximity')}"
+    )
+    counts = summary.get("counts") or {}
+    if counts:
+        echo(
+            f"  table active={counts.get('active')} below_floor={counts.get('below_volume_floor')} "
+            f"meme={counts.get('meme')} canonical={counts.get('canonical')} "
+            f"mappings={counts.get('mappings')} contracts={counts.get('contracts')} "
+            f"added_vs_existing={counts.get('added_vs_seed_existing')} "
+            f"dropped_new={counts.get('dropped_new')} review_queue={summary.get('review_queue_size')}"
+        )
+    vol = summary.get("volume") or {}
+    if vol:
+        decs = vol.get("decisions") or []
+        changed = [d for d in decs if d.get("previous_status") != d.get("new_status")]
+        echo(
+            f"  admission floor={vol.get('floor_usd')} window_days={vol.get('window_days')} "
+            f"metric={vol.get('metric')} status_changes={len(changed)}/{len(decs)}"
+        )
+        hist = vol.get("history") or {}
+        if hist:
+            echo(
+                f"  venues_contributed={hist.get('venues_contributed')} "
+                f"blocked={hist.get('blocked_venues')} "
+                f"coingecko_charts={hist.get('coingecko_charts_with_data')}/{hist.get('coingecko_charts_fetched')}"
+            )
+        # Print a short sample of changes, not thousands of lines.
+        for d in changed[:30]:
+            echo(f"    {d['canonical_id']}: {d['previous_status']} -> {d['new_status']}  ${d['total_usd']}  {d['reason']}")
+        if len(changed) > 30:
+            echo(f"    ... and {len(changed) - 30} more status changes")
+    echo(f"  written -> {dest}")
+    return 0
+
+
+def cmd_scan(args) -> int:
+    cfg, table = load_app(args.config)
+    strategy = make_strategy(cfg)
+    interval = int(args.interval or cfg.scan_interval_seconds)
+    loop = bool(args.loop)
+
+    def once() -> int:
+        result, report = run_scan(cfg, table, strategy)
+        print_report(report)
+        dest = cfg.output_dir / f"scan_{_now_label(cfg.timezone)}.json"
+        save_json(dest, report.to_dict())
+        save_json(cfg.output_dir / "last_scan.json", report.to_dict())
+        echo(f"  scan json -> {dest}")
+        return 0
+
+    if not loop:
+        return once()
+    echo(f"loop every {interval}s  (timezone {cfg.timezone}). Ctrl-C to stop.")
+    while True:
+        try:
+            once()
+        except KeyboardInterrupt:
+            echo("stopped.")
+            return 0
+        except Exception as exc:
+            echo(f"scan error: {exc}")
+        try:
+            time.sleep(interval)
+        except KeyboardInterrupt:
+            echo("stopped.")
+            return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="depeg_arb", description="depeg-arb：映射表、批量拉价与 15 分钟 10% 偏离预警")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def add_config(sp):
+        sp.add_argument("--config", required=True, help="Path to YAML config")
+
+    pr = sub.add_parser("probe", help="探测每个场所的官方公共接口并记录真实状态码")
+    pr.add_argument("--output", default=None)
+    pr.add_argument("--timeout", type=float, default=20)
+    pr.add_argument("--https-proxy", default=None)
+    pr.set_defaults(func=cmd_probe)
+
+    f = sub.add_parser("fetch", help="按本地映射表批量拉一次价格")
+    add_config(f)
+    f.add_argument("--output", default=None)
+    f.set_defaults(func=cmd_fetch)
+
+    u = sub.add_parser("update-mappings", help="对照各所上架清单更新本地映射表 / 审核队列，并按成交额筛选")
+    add_config(u)
+    u.add_argument("--dry-run", action="store_true")
+    u.add_argument("--skip-volume", action="store_true", help="只做上架/下架/改名，不刷新成交额与准入状态")
+    u.add_argument("--output", default=None)
+    u.set_defaults(func=cmd_update)
+
+    s = sub.add_parser("scan", help="拉价并比较偏离（默认一次；--loop 每 15 分钟）")
+    add_config(s)
+    s.add_argument("--loop", action="store_true", help="Repeat until interrupted")
+    s.add_argument("--interval", type=int, default=None, help="Override interval in seconds (default 900)")
+    s.set_defaults(func=cmd_scan)
+
+    r = sub.add_parser("relay", help="在可访问地区的 VPS 上运行官方主机白名单中继")
+    r.add_argument("--bind", default=None)
+    r.add_argument("--port", type=int, default=None)
+    r.set_defaults(func=cmd_relay)
+    return p
+
+
+def cmd_relay(args) -> int:
+    from .relay import main as relay_main
+
+    argv = []
+    if args.bind:
+        argv += ["--bind", args.bind]
+    if args.port is not None:
+        argv += ["--port", str(args.port)]
+    return relay_main(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    from .logutil import get_logger
+
+    setup_logging()
+    args = build_parser().parse_args(argv)
+    cmd = getattr(args, "cmd", None) or "?"
+    log_event(f"start command={cmd}")
+    try:
+        rc = int(args.func(args) or 0)
+    except Exception:
+        get_logger().exception("command failed")
+        log_event(f"stop command={cmd} failed")
+        raise
+    log_event(f"stop command={cmd} rc={rc}")
+    return rc

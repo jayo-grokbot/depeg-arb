@@ -1,0 +1,122 @@
+# depeg-arb — 复制为 config.yaml 后按需修改。时间均为 Asia/Hong_Kong。
+# 不要把含密钥的 config.yaml 提交到 git。本项目默认不需要 API Key。
+
+timezone: Asia/Hong_Kong
+scan_interval_seconds: 900   # 15 分钟
+output_dir: data
+
+# 重要运行日志（轮转文件，时间戳为 Asia/Hong_Kong UTC+8）。不会写入 API key / 中继 token / 带账号的代理 URL。
+logging:
+  path: logs/depeg_arb.log
+  max_bytes: 5242880    # 每份约 5 MB
+  backup_count: 5
+
+quotes:
+  stale_after_seconds: 180
+  # 单笔报价过薄过滤；0 表示关闭（准入用的是下面的全平台总成交额门槛）
+  min_volume_24h_usd: 0
+  min_liquidity_usd: 20000
+  # 这些计价币在没有同快照 USD 报价时，按 1 USD 处理（已在文档中说明）。
+  stable_quotes: [USDT, USDC, USD, FDUSD, USDE, DAI]
+
+depeg:
+  default_threshold_bps: 1000   # 10%
+  # 临时跳过名单：只从最终预警文案里省略这些代币，扫描 JSON 仍保留。
+  # 用 canonical_id / coingecko_id 标识，不要只写 ticker。文件可随时编辑。
+  alert_skip_list: fixtures/alert_skip_list.yaml
+  # 可按标的覆盖，例如更严的稳定币：
+  # thresholds_bps:
+  #   asset:usdt: 100
+  compare_spot_vs_perp: false   # 已弃用：现货/永续/代币化股票（股票视为现货）统一对比；交割期货不计入；此键忽略
+  compare_family: false         # WETH vs ETH 等默认关闭
+  include_aggregate_as_reference: false
+
+volume_filter:
+  # 准入：按单个交易对（场所+市场类型+符号），过去 window_days 个完整 UTC 日历日日均成交额
+  average_daily_volume_usd: 500000
+  window_days: 30
+  # 新币若 CoinGecko 24h 成交额低于此值，跳过昂贵的 30 日拉数（不是准入规则本身）
+  history_prefilter_24h_usd: 50000
+  # 最新 24h 仍写入 tokens.csv 的 volume_24h_usd，只作诊断，不再作为准入门槛
+
+mapping:
+  tokens_csv: data/tokens.csv
+  mappings_csv: data/mappings.csv
+  contracts_csv: data/contracts.csv
+  review_path: data/review_queue.json
+  meme_denylist_path: fixtures/meme_denylist.json
+  ticker_allowlist_path: fixtures/ticker_allowlist.json
+
+fetch:
+  concurrency: 6
+  universe_ttl_seconds: 600
+  retry_count: 8
+
+# ---------- 地区限制时的可行通路（按推荐顺序）----------
+# 1) 官方备用主机：已内置（币安 data-api.binance.vision、Bybit api.bytick.com）。
+# 2) 本机 HTTPS 或 SOCKS 代理 / VPN（填下面或改用环境变量，不要提交真实值）：
+#    例：https_proxy: "http://127.0.0.1:7890"
+#    例：https_proxy: "socks5h://127.0.0.1:1080"
+# 3) ccxt 走官方主机：官方 REST 被 451/403 时自动尝试（需已安装 ccxt）。
+# 4) 把官方中继跑在可访问地区的 VPS 上，然后指向它：
+relay:
+  url: ""          # 例：http://203.0.113.10:8787   对应环境变量 DEPEG_RELAY_URL
+  token: ""        # 与 VPS 上 RELAY_TOKEN 相同。也可只放在 .env 的 DEPEG_RELAY_TOKEN
+  mode: fallback   # fallback=本机先直连，失败再走中继；always=全部经中继
+# 5) CoinGecko 临时回退（官方 API only）。某场所或字段拉失败时补价格/24h 成交额。
+#    fallback 默认 true。报价一律 source=coingecko、tradable=false，只作 REFERENCE，不可当可成交盘口。
+#    enabled=true 时即使没有缺口也会附上聚合对照价。需要更高额度时在 .env 填官方 Demo/Pro key（切勿提交）。
+coingecko:
+  enabled: false
+  fallback: true
+  base_url: https://api.coingecko.com/api/v3
+
+
+# 映射身份（不是成交额准入）：CoinMarketCap 官方 market-pairs、CoinPaprika 官方 markets。
+# CoinGecko 衍生品走 /derivatives/exchanges/{id}。三者只用来给交易对挂上 coin id，
+# 以便永续等能自动映射；30 日日均成交额仍只看各所/池的官方历史，不用这些源的币种级成交额。
+# CoinMarketCap 的 market-pairs 需要官方 key（CMC_PRO_API_KEY / COINMARKETCAP_API_KEY / CMC_API_KEY）；
+# 没有 key 时会在日志里明确跳过，不会假装拉到了数据。CoinPaprika 公共接口无需 key。
+coinmarketcap:
+  enabled: true
+  base_url: https://pro-api.coinmarketcap.com
+coinpaprika:
+  enabled: true
+  base_url: https://api.coinpaprika.com/v1
+
+venues:
+  binance:
+    enabled: true
+    market_types: [spot, swap]
+    # https_proxy: "http://127.0.0.1:7890"    # 或 socks5h://127.0.0.1:1080
+    # 也可设环境变量 BINANCE_HTTPS_PROXY / BINANCE_SOCKS_PROXY
+  gate:
+    enabled: true
+    market_types: [spot, swap]
+  bitget:
+    enabled: true
+    market_types: [spot, swap]
+  bybit:
+    enabled: true
+    market_types: [spot, swap]
+  kraken:
+    enabled: true
+    market_types: [spot, swap]
+  okx:
+    enabled: true
+    market_types: [spot, swap]
+  hyperliquid:
+    enabled: true
+    market_types: [swap]
+  aster:
+    enabled: true
+    market_types: [swap]
+  lighter:
+    enabled: true
+    market_types: [swap]
+  uniswap:
+    enabled: true
+    market_types: [spot]
+  raydium:
+    enabled: true
+    market_types: [spot]

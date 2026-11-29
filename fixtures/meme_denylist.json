@@ -1,0 +1,42 @@
+{
+  "note": "Well-known meme assets excluded from automatic admission. Tickers/ids are exact, not fuzzy.",
+  "coingecko_ids": [
+    "dogecoin",
+    "shiba-inu",
+    "pepe",
+    "bonk",
+    "dogwifcoin",
+    "floki",
+    "memecoin",
+    "mog-coin",
+    "brett",
+    "popcat",
+    "goatseus-maximus",
+    "official-trump",
+    "neiro",
+    "turbo",
+    "babydoge",
+    "first-digital-community"
+  ],
+  "tickers": [
+    "DOGE",
+    "SHIB",
+    "PEPE",
+    "BONK",
+    "WIF",
+    "FLOKI",
+    "MEME",
+    "MOG",
+    "BRETT",
+    "POPCAT",
+    "GOAT",
+    "TRUMP",
+    "NEIRO",
+    "TURBO",
+    "BABYDOGE",
+    "WEN",
+    "MEW",
+    "PNUT",
+    "ACT"
+  ]
+}

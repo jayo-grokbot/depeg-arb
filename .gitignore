@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+*.pyc
+.env
+config.yaml
+data/
+logs/
+*.egg-info/
+.coverage
+htmlcov/
+
+# local-only
+archive-*/
+.pytest_cache/
+*.bak

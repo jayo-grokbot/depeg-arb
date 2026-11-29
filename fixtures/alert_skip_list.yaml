@@ -1,0 +1,28 @@
+# 预警跳过名单（可随时编辑，下次扫描会重新读取）。
+# 只从「最终报警文案 / 合并报告」里去掉这些代币，扫描 JSON 的 findings 仍保留。
+#
+# 必须用稳定的 canonical_id（推荐）和/或 coingecko_id 来指定代币。
+# aliases 只是给人看的备注，单独写 ticker（如 INIT / ACE / OPENAI / KOR）
+# 不会生效，以免同名交易对被误伤。
+#
+# 当前是临时名单：Initia、Fusionist(ACE)、OpenAI PreStocks、Kor Protocol。
+
+note: Provisional alert skip list. Match by canonical_id / coingecko_id only; aliases are documentation.
+
+items:
+  - canonical_id: asset:initia
+    coingecko_id: initia
+    display_name: Initia
+    aliases: [INIT]
+  - canonical_id: asset:endurance
+    coingecko_id: endurance
+    display_name: Fusionist
+    aliases: [ACE]
+  - canonical_id: asset:openai-prestocks-2
+    coingecko_id: openai-prestocks-2
+    display_name: OpenAI PreStocks
+    aliases: [OPENAI]
+  - canonical_id: asset:kor-protocol
+    coingecko_id: kor-protocol
+    display_name: Kor Protocol
+    aliases: [KOR]
