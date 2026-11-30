@@ -64,6 +64,7 @@ class MappingStatus(str, Enum):
 
 class AlertClass(str, Enum):
     DEPEG = "depeg"  # tradable same-instrument; all market types in one group
+    PEG = "peg"  # stablecoin price vs $1 (dedicated monitor, 5% default)
     BASIS = "basis"  # retained for compatibility; no longer emitted by default comparison
     FAMILY_BASIS = "family_basis"  # wrapped/bridged family, not the same token
     REFERENCE = "reference"  # includes non-tradable aggregate quotes
@@ -165,6 +166,7 @@ def normalize_address(chain: str, address: str) -> str:
         "mantle",
         "gnosis",
         "unichain",
+        "robinhood",
     }
     if chain_n in evm_like or addr.startswith("0x") or addr.startswith("0X"):
         return addr.lower()
@@ -315,7 +317,7 @@ class VenueInstrument:
     settle: Optional[str] = None
     expiry: Optional[str] = None
     volume_24h_quote: Optional[Decimal] = None
-    price_usd: Optional[Decimal] = None  # last/mid USD for name+price identity fallback only
+    price_usd: Optional[Decimal] = None  # official venue last/mark USD (USDT/USDC/USD) for name+price fallback only
 
     def mapping_key(self) -> str:
         return mapping_key(self.venue, self.venue_symbol, self.market_type)

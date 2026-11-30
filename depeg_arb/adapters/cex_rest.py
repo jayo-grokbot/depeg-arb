@@ -23,6 +23,7 @@ from ..http_util import GeoRestrictedError, HttpError
 from ..models import MarketType, PriceQuote, VenueInstrument
 from .base import compact_symbol
 from .common import RestClient, dec, ms, quote_from_parts
+from .spot_tickers import remember_spot_universe, spot_universe, stash_and_filter_spot_quotes
 
 
 def _rows(data: Any, *keys: str) -> list[dict[str, Any]]:
@@ -73,7 +74,9 @@ class _BaseCex:
         out: list[VenueInstrument] = []
         if "spot" in self.market_types:
             try:
-                out.extend(self._list_spot())
+                spots = self._list_spot()
+                remember_spot_universe(self, spots)
+                out.extend(spots)
             except (GeoRestrictedError, HttpError) as exc:
                 self.last_errors.append({"market": "spot", "error": str(exc), "status": getattr(exc, "status", None)})
         if "swap" in self.market_types or "future" in self.market_types:
@@ -89,7 +92,7 @@ class _BaseCex:
         out: list[PriceQuote] = []
         spots = [i for i in wanted if i.market_type == MarketType.SPOT]
         derivs = [i for i in wanted if i.market_type in {MarketType.SWAP, MarketType.FUTURE}]
-        if spots:
+        if spots or "spot" in self.market_types:
             try:
                 out.extend(self._fetch_spot(spots))
             except (GeoRestrictedError, HttpError) as exc:
@@ -165,7 +168,7 @@ class GateAdapter(_BaseCex):
         res = self.client.get(self.bases, "/api/v4/spot/tickers")
         tickers = {str(t.get("currency_pair") or ""): t for t in _rows(res.data)}
         out, seen = [], set()
-        for inst in wanted:
+        for inst in spot_universe(self, wanted):
             native = _match_native(inst, tickers)
             if not native or native in seen:
                 continue
@@ -187,7 +190,7 @@ class GateAdapter(_BaseCex):
                     raw={"currency_pair": native},
                 )
             )
-        return out
+        return stash_and_filter_spot_quotes(self, out, wanted)
 
     def _fetch_swap(self, wanted: list[VenueInstrument]) -> list[PriceQuote]:
         res = self.client.get(self.fut_bases, "/api/v4/futures/usdt/tickers")
@@ -276,7 +279,7 @@ class BitgetAdapter(_BaseCex):
         data = res.data.get("data") if isinstance(res.data, dict) else res.data
         tickers = {str(t.get("symbol") or ""): t for t in _rows(data)}
         out, seen = [], set()
-        for inst in wanted:
+        for inst in spot_universe(self, wanted):
             native = _match_native(inst, tickers)
             if not native or native in seen:
                 continue
@@ -299,7 +302,7 @@ class BitgetAdapter(_BaseCex):
                     raw={"symbol": native},
                 )
             )
-        return out
+        return stash_and_filter_spot_quotes(self, out, wanted)
 
     def _fetch_swap(self, wanted: list[VenueInstrument]) -> list[PriceQuote]:
         res = self.client.get(self.fut_bases, "/api/v2/mix/market/tickers", params={"productType": "USDT-FUTURES"})
@@ -456,7 +459,8 @@ class BybitAdapter(_BaseCex):
         return out
 
     def _fetch_spot(self, wanted: list[VenueInstrument]) -> list[PriceQuote]:
-        return self._fetch_category("spot", wanted, self.bases)
+        quotes = self._fetch_category("spot", spot_universe(self, wanted), self.bases)
+        return stash_and_filter_spot_quotes(self, quotes, wanted)
 
     def _fetch_swap(self, wanted: list[VenueInstrument]) -> list[PriceQuote]:
         return self._fetch_category("linear", wanted, self.fut_bases)
@@ -530,7 +534,7 @@ class KrakenAdapter(_BaseCex):
         # Also index by altname-like compact forms
         tickers: dict[str, Any] = dict(result)
         out, seen = [], set()
-        for inst in wanted:
+        for inst in spot_universe(self, wanted):
             native = _match_native(inst, tickers)
             if not native:
                 # Kraken uses XXBTZUSDT etc.; try matching compact of inst against compact of keys
@@ -571,7 +575,7 @@ class KrakenAdapter(_BaseCex):
                     raw={"pair": native},
                 )
             )
-        return out
+        return stash_and_filter_spot_quotes(self, out, wanted)
 
     def _fetch_swap(self, wanted: list[VenueInstrument]) -> list[PriceQuote]:
         res = self.client.get(self.fut_bases, "/derivatives/api/v3/tickers")
@@ -677,7 +681,8 @@ class OkxAdapter(_BaseCex):
         return out
 
     def _fetch_spot(self, wanted: list[VenueInstrument]) -> list[PriceQuote]:
-        return self._fetch_type("SPOT", wanted, self.bases)
+        quotes = self._fetch_type("SPOT", spot_universe(self, wanted), self.bases)
+        return stash_and_filter_spot_quotes(self, quotes, wanted)
 
     def _fetch_swap(self, wanted: list[VenueInstrument]) -> list[PriceQuote]:
         swaps = [i for i in wanted if i.market_type == MarketType.SWAP]

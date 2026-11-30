@@ -72,7 +72,7 @@ def test_format_scan_report_omits_skip_list_tokens_but_keeps_findings():
     block = format_scan_report(report)
     assert "【asset:endurance】" not in block
     assert "【asset:btc】" in block
-    assert "已省略跳过名单代币 1 个: asset:endurance" in block
+    assert "已省略" not in block
     assert "ACE/USDT" not in block
     assert "BTC/USDT" in block
 
@@ -90,7 +90,7 @@ def test_skip_list_does_not_drop_unlisted_same_ticker():
     assert "已省略" not in block
 
 
-def test_all_alerts_skipped_still_heartbeat():
+def test_all_alerts_skipped_prints_nothing():
     quotes = [
         q("binance", "KOR/USDT", 100, now=NOW, canonical_id="asset:kor-protocol", base="KOR"),
         q("okx", "KOR-USDT", 130, now=NOW, canonical_id="asset:kor-protocol", base="KOR"),
@@ -99,9 +99,12 @@ def test_all_alerts_skipped_still_heartbeat():
     report = scan_quotes(quotes, cfg, now=NOW)
     assert tradable_depegs(report)
     block = format_scan_report(report)
-    assert "本轮无预警" in block
+    assert block == ""
+    assert "本轮无预警" not in block
     assert "【asset:kor-protocol】" not in block
-    assert "已省略跳过名单代币 1 个: asset:kor-protocol" in block
+    assert "已省略" not in block
+    # Findings stay in the JSON/report object.
+    assert any(f.canonical_id == "asset:kor-protocol" for f in report.findings)
 
 
 def test_seeded_production_skip_list_has_all_four():

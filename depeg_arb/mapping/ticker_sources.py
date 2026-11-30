@@ -103,6 +103,7 @@ def collect_identity_tickers(
     cmc: Optional[CoinMarketCapAdapter] = None,
     paprika: Optional[CoinPaprikaAdapter] = None,
     known_gecko_ids: Optional[Iterable[str]] = None,
+    fetch_cache=None,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     """Fetch and merge identity tickers for each CoinGecko exchange id.
 
@@ -123,10 +124,16 @@ def collect_identity_tickers(
         "sources_used": [],
     }
 
+    if fetch_cache is not None and getattr(fetch_cache, "is_replay", False):
+        _markets, _contracts, tickers, stats, _errors = fetch_cache.require_identity()
+        return tickers, stats
+
     if gecko is not None:
         echo("CoinGecko: fetching official exchange / derivatives tickers for identity...", flush=True)
         for ex in wanted:
             rows = gecko.fetch_identity_tickers(ex)
+            if fetch_cache is not None and getattr(fetch_cache, "is_record", False):
+                fetch_cache.save_source_tickers("coingecko", ex, rows)
             kept = [t for t in rows if _keep_ticker(t, exchange_id=ex)]
             for t in kept:
                 t.setdefault("_source", "coingecko")
@@ -165,6 +172,8 @@ def collect_identity_tickers(
                     cmc.last_errors.append({"exchange": ex, "error": str(exc), "status": getattr(exc, "status", None)})
                     echo(redact(f"  CoinMarketCap {ex}: ERR {type(exc).__name__}: {exc}"), flush=True)
                     rows = []
+                if fetch_cache is not None and getattr(fetch_cache, "is_record", False):
+                    fetch_cache.save_source_tickers("coinmarketcap", ex, rows)
                 merged, added = merge_identity_tickers(tickers_by_ex.get(ex) or [], rows, exchange_id=ex)
                 tickers_by_ex[ex] = merged
                 stats["coinmarketcap"][ex] = {"fetched": len(rows), "added": added}
@@ -188,6 +197,8 @@ def collect_identity_tickers(
                 paprika.last_errors.append({"exchange": ex, "error": str(exc), "status": getattr(exc, "status", None)})
                 echo(redact(f"  CoinPaprika {ex}: ERR {type(exc).__name__}: {exc}"), flush=True)
                 rows = []
+            if fetch_cache is not None and getattr(fetch_cache, "is_record", False):
+                fetch_cache.save_source_tickers("coinpaprika", ex, rows)
             merged, added = merge_identity_tickers(tickers_by_ex.get(ex) or [], rows, exchange_id=ex)
             tickers_by_ex[ex] = merged
             stats["coinpaprika"][ex] = {"fetched": len(rows), "added": added}

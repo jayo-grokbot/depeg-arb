@@ -167,18 +167,6 @@ class TokenTable:
                 return inst
         return None
 
-    def by_venue_instrument_id(self, venue: str, venue_instrument_id: str) -> Optional[MappingRecord]:
-        for rec in self.mappings.values():
-            if (
-                rec.venue == venue
-                and rec.venue_instrument_id
-                and rec.venue_instrument_id == venue_instrument_id
-                and rec.confidence == MappingConfidence.CANONICAL
-                and rec.status not in {MappingStatus.DELISTED, MappingStatus.INACTIVE}
-            ):
-                return rec
-        return None
-
     def active_canonical_ids(self) -> list[str]:
         return [cid for cid, c in self.canonical.items() if c.status == TokenStatus.ACTIVE and not c.is_meme]
 

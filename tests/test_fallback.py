@@ -158,28 +158,18 @@ def test_no_fill_without_coingecko_id():
     assert [q for q in out.quotes if "coingecko" in q.venue] == []
 
 
-def test_fills_blocked_venues_as_non_tradable_reference():
+def test_does_not_fill_blocked_venues_even_when_fallback_flag_is_on():
     from depeg_arb.adapters.coingecko import is_coingecko_quote
-    cfg = _cfg()
+    cfg = _cfg()  # coingecko_fallback=True, as an older config might still say
     quotes = [q("okx", "BTC-USDT", 100, volume="400000", now=NOW)]
     result = _result(quotes, failed=("binance", "bybit"))
     out = apply_coingecko_fallback(cfg, _table(), result, adapter=FakeGecko())
-    cg = [qq for qq in out.quotes if is_coingecko_quote(qq)]
-    assert cg
-    assert all(qq.tradable is False for qq in cg)
-    assert all("source=coingecko" in (qq.notes or []) for qq in cg)
-    exchange = [
-        qq
-        for qq in cg
-        if "source=coingecko_exchange_ticker" in (qq.notes or [])
-        or "cg_fill=venue_ticker" in (qq.notes or [])
-    ]
-    venues_filled = {qq.venue for qq in exchange}
-    assert "binance" in venues_filled
-    assert "bybit" in venues_filled
-    assert all(qq.venue in {"binance", "bybit"} for qq in exchange)
-    # live okx quote stays
+    assert [qq for qq in out.quotes if is_coingecko_quote(qq)] == []
+    assert [qq.venue for qq in out.quotes] == ["okx"]
     assert any(qq.venue == "okx" and qq.tradable for qq in out.quotes)
+    # Official failures stay on the fetch result so the scan can print them.
+    err_venues = {e["venue"] for e in out.errors()}
+    assert "binance" in err_venues and "bybit" in err_venues
 
 
 def test_volume_adds_exchange_not_double_counts_total():
@@ -253,7 +243,7 @@ def test_last_resort_coingecko_total_when_venues_failed():
     assert "admission_used=temporary_coingecko_total_volume" not in (table.canonical["asset:btc"].volume_note or "")
 
 
-def test_depeg_does_not_treat_coingecko_as_tradable_venue():
+def test_depeg_ignores_coingecko_quotes_and_does_not_fill():
     quotes = [
         q("okx", "BTC-USDT", 100, now=NOW),
         q("gate", "BTC/USDT", 100, now=NOW),
@@ -262,19 +252,9 @@ def test_depeg_does_not_treat_coingecko_as_tradable_venue():
     quotes[2].notes = ["source=coingecko"]
     cfg = make_cfg(include_aggregate_as_reference=False)
     report = scan_quotes(quotes, cfg, now=NOW)
+    assert report.findings == []
     assert all(f.alert_class != AlertClass.REFERENCE for f in report.findings)
-    depegs = [f for f in report.findings if f.alert_class == AlertClass.DEPEG]
-    assert depegs
-    cg_findings = [f for f in depegs if f.outlier.quote.venue == "coingecko"]
-    assert cg_findings
-    text = format_alert(cg_findings[0], report.scanned_at, report.timezone)
-    assert "CoinGecko" not in text
-    assert "coingecko" not in text.lower()
-    assert "binance" in text  # coin-level fill labeled as the missing venue
-    assert "tradable=false" in text
-    assert "非可交易填补" in text
-    assert "DEPEG" in text
-    assert "REFERENCE" not in text
+    assert all(f.outlier.quote.venue != "coingecko" for f in report.findings)
 
 
 def test_plain_depeg_print_has_no_coingecko_disclaimer():

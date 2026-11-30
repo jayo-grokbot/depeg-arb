@@ -19,10 +19,13 @@ Default comparison (documented):
 - There is no separate BASIS grouping for spot vs perp; a 10% gap
   between those books is the same DEPEG alert as any other tradable
   deviation. The compare_spot_vs_perp config key is ignored.
-- Non-tradable aggregate/index quotes (tradable=false), including
-  temporary CoinGecko fills, never enter the tradable median and never
-  raise a tradable DEPEG; they may appear as REFERENCE if enabled or
-  if a CoinGecko fill is present.
+- Non-tradable aggregate/index quotes (tradable=false), including any
+  leftover CoinGecko quotes, never enter the comparison group and
+  never raise a tradable DEPEG. CoinGecko is not used to fill missing
+  venue prices. If `include_aggregate_as_reference` is enabled, only
+  non-CoinGecko aggregates may appear as REFERENCE.
+- If official venue prices cannot be obtained, the scan prints the
+  fetch error and continues with whatever live tradable quotes exist.
 - Wrapped/family comparisons (compare_family) are off by default.
 
 Prints use Asia/Hong_Kong time (configured timezone).
@@ -72,61 +75,9 @@ def _is_comparable_tradable(m: NormalizedQuote) -> bool:
     )
 
 
-def _is_venue_cg_fill(quote) -> bool:
-    notes = getattr(quote, "notes", None) or []
-    if "source=coingecko_exchange_ticker" in notes or "cg_fill=venue_ticker" in notes:
-        return True
-    venue = (getattr(quote, "venue", "") or "").lower()
-    if venue == "coingecko" or venue.startswith("coingecko:"):
-        return False
-    return is_coingecko_quote(quote)
-
-
-def _is_coin_level_cg(quote) -> bool:
-    if not is_coingecko_quote(quote):
-        return False
-    notes = getattr(quote, "notes", None) or []
-    if "source=coingecko_exchange_ticker" in notes or "cg_fill=venue_ticker" in notes:
-        return False
-    venue = (getattr(quote, "venue", "") or "").lower()
-    return venue == "coingecko" or venue.startswith("coingecko:")
-
-
-def _is_comparable_member(m: NormalizedQuote) -> bool:
-    if m.price_usd is None:
-        return False
-    if m.quote.market_type not in COMPARABLE_MARKET_TYPES:
-        return False
-    if _is_comparable_tradable(m):
-        return True
-    return is_coingecko_quote(m.quote)
-
-
 def _select_comparable(members: list[NormalizedQuote]) -> list[NormalizedQuote]:
-    """Live books plus CoinGecko fills, in one leave-one-out DEPEG group.
-
-    Venue-specific fills (attributed to the missing venue) take priority.
-    A coin-level CoinGecko price is included only when no venue ticker fill
-    exists. A live official quote for the same venue + market + symbol wins
-    over a fill.
-    """
-    raw = [m for m in members if _is_comparable_member(m)]
-    if any(_is_venue_cg_fill(m.quote) for m in raw):
-        raw = [m for m in raw if not _is_coin_level_cg(m.quote)]
-    live_keys: set[tuple[str, str, str]] = set()
-    for m in raw:
-        q = m.quote
-        if _is_comparable_tradable(m):
-            live_keys.add((q.venue.lower(), q.market_type.value, (q.venue_symbol or "").upper()))
-    out: list[NormalizedQuote] = []
-    for m in raw:
-        q = m.quote
-        if is_coingecko_quote(q) and _is_venue_cg_fill(q):
-            key = (q.venue.lower(), q.market_type.value, (q.venue_symbol or "").upper())
-            if key in live_keys:
-                continue
-        out.append(m)
-    return out
+    """Official tradable quotes only. CoinGecko fills are never comparable."""
+    return [m for m in members if _is_comparable_tradable(m)]
 
 
 def _median(values: Iterable[Decimal]) -> Decimal:
@@ -136,66 +87,33 @@ def _median(values: Iterable[Decimal]) -> Decimal:
     return Decimal(str(median(seq)))
 
 
-def _quote_source_tag(q) -> str:
-    if not is_coingecko_quote(q):
-        return ""
-    return ", 非可交易填补, tradable=false"
-
-
 def _display_reason(reason: str) -> str:
-    """Keep JSON reasons intact; do not print CoinGecko as a venue name."""
-    return (reason or "").replace("coingecko_fill_", "fill_").replace("coingecko", "fill")
-
-
-def _fill_display_venue(q, group_venues: set[str] | None = None) -> str:
-    """Show Binance/Bybit for CoinGecko fills; never print coingecko as a venue."""
-    raw = getattr(q, "venue", "") or ""
-    low = raw.lower()
-    present = {
-        (v or "").lower()
-        for v in (group_venues or set())
-        if (v or "").lower() not in {"coingecko"} and not (v or "").lower().startswith("coingecko:")
-    }
-    if _is_venue_cg_fill(q):
-        if low == "binance" or low.startswith("binance"):
-            return "binance"
-        if low == "bybit" or low.startswith("bybit"):
-            return "bybit"
-        return raw
-    if _is_coin_level_cg(q) or low == "coingecko" or low.startswith("coingecko:"):
-        filling: list[str] = []
-        for n in getattr(q, "notes", None) or []:
-            s = str(n)
-            if s.startswith("filling_for="):
-                filling = [x.strip().lower() for x in s.split("=", 1)[1].split(",") if x.strip()]
-        preferred = [v for v in ("binance", "bybit") if v in filling] or ["binance", "bybit"]
-        for v in preferred:
-            if v not in present:
-                return v
-        return preferred[0]
-    return raw
+    return reason or ""
 
 
 def _format_member_price(
     m: NormalizedQuote, *, indent: str = "    ", group_venues: set[str] | None = None
 ) -> str:
     q = m.quote
-    tag = _quote_source_tag(q)
-    venue = _fill_display_venue(q, group_venues)
+    venue = getattr(q, "venue", "") or ""
+    chain = getattr(q, "chain", None) or ""
+    chain_bit = ""
+    if chain and f"@{chain}" not in (q.venue_symbol or ""):
+        chain_bit = f" @{chain}"
     return (
-        f"{indent}{venue} {q.venue_symbol} {q.market_type.value}  "
-        f"${m.price_usd}  ({q.price_kind.value}{tag})"
+        f"{indent}{venue} {q.venue_symbol}{chain_bit} {q.market_type.value}  "
+        f"${m.price_usd}  ({q.price_kind.value})"
     )
 
 
 def _group_members_from_findings(findings: list[DepegFinding]) -> list[NormalizedQuote]:
     """Unique comparison-group quotes (outlier + peers) from DEPEG findings first."""
-    chosen = [f for f in findings if f.alert_class == AlertClass.DEPEG] or list(findings)
-    by_key: dict[tuple[str, str, str], NormalizedQuote] = {}
+    chosen = [f for f in findings if f.alert_class in {AlertClass.DEPEG, AlertClass.PEG}] or list(findings)
+    by_key: dict[tuple[str, str, str, str, str], NormalizedQuote] = {}
     for f in chosen:
         for m in (f.outlier, *f.peers):
             q = m.quote
-            by_key.setdefault((q.venue, q.venue_symbol, q.market_type.value), m)
+            by_key.setdefault((q.venue, q.venue_symbol, q.market_type.value, getattr(q, "chain", None) or "", getattr(q, "pair_address", None) or ""), m)
     return sorted(
         by_key.values(),
         key=lambda m: (m.quote.venue, m.quote.venue_symbol, m.quote.market_type.value),
@@ -208,38 +126,20 @@ def format_alert(finding: DepegFinding, scanned_at: datetime, timezone_name: str
     pct = finding.deviation_ratio * Decimal(100)
     thresh_pct = finding.threshold_bps / Decimal(100)
     when = scanned_at.strftime("%Y-%m-%d %H:%M:%S")
-    uses_cg = is_coingecko_quote(q) or any(is_coingecko_quote(p.quote) for p in finding.peers)
-    cg_note = ""
-    if finding.alert_class == AlertClass.REFERENCE and uses_cg:
-        cg_note = (
-            "\n  说明: 对照含非可交易填补价（tradable=false）"
-        )
-    elif uses_cg and is_coingecko_quote(q):
-        cg_note = (
-            "\n  说明: 此报价为非可交易填补（tradable=false），"
-            "已纳入同一组 10% DEPEG 对照"
-        )
-    elif uses_cg:
-        cg_note = (
-            "\n  说明: 对照含非可交易填补价，"
-            "已纳入同一组 10% DEPEG 对照"
-        )
     group = _group_members_from_findings([finding])
     group_venues = {m.quote.venue for m in group}
     price_block = "\n".join(
         _format_member_price(m, indent="    ", group_venues=group_venues) for m in group
     )
-    src_tag = _quote_source_tag(q)
-    venue = _fill_display_venue(q, group_venues)
+    venue = q.venue or ""
     return (
         f"[预警] {when} {timezone_name}  {finding.alert_class.value.upper()}  {finding.canonical_id}\n"
         f"  偏离平台: {venue} {q.venue_symbol} {q.market_type.value}  "
-        f"${price}  ({q.price_kind.value}{src_tag})\n"
+        f"${price}  ({q.price_kind.value})\n"
         f"  对照: {finding.reference_label}  ${finding.reference_usd}\n"
         f"  偏离: {pct:.2f}%  (阈值 {thresh_pct:.2f}%)\n"
         f"  本组对比价格:\n{price_block}\n"
         f"  原因: {_display_reason(finding.reason)}"
-        f"{cg_note}"
     )
 
 
@@ -285,12 +185,12 @@ def compare_group(
     threshold = Decimal(str(cfg.threshold_for(canonical_id)))
     findings: list[DepegFinding] = []
 
-    # Unified group: spot, swap, and tokenized equity, including CoinGecko
-    # fills that stand in for a missing venue (or a coin-level price when no
-    # venue ticker exists). Dated futures excluded. compare_spot_vs_perp is
-    # ignored; no separate BASIS path. Fills raise DEPEG, not REFERENCE.
+    # Unified group: official tradable spot, swap, and tokenized equity only.
+    # CoinGecko fills and other non-tradable quotes are excluded. Dated
+    # futures excluded. compare_spot_vs_perp is ignored; no separate BASIS path.
+    # A group with fewer than two tradable quotes produces no alert.
     comparable = _select_comparable(members)
-    tradable = [m for m in comparable if _is_comparable_tradable(m)]
+    tradable = list(comparable)
 
     if len(comparable) >= 2:
         for i, outlier in enumerate(comparable):
@@ -303,9 +203,6 @@ def compare_group(
             if family:
                 alert = AlertClass.FAMILY_BASIS
                 reason = "wrapped_or_family_basis"
-            elif is_coingecko_quote(outlier.quote):
-                alert = AlertClass.DEPEG
-                reason = "coingecko_fill_vs_median_of_other_venues"
             else:
                 alert = AlertClass.DEPEG
                 reason = "tradable_vs_median_of_other_venues"
@@ -322,8 +219,8 @@ def compare_group(
             if found:
                 findings.append(found)
 
-    # CoinGecko fills are already in the DEPEG group. Only emit REFERENCE for
-    # non-CoinGecko aggregates when the caller explicitly opted in.
+    # Only emit REFERENCE for non-CoinGecko aggregates when explicitly opted in.
+    # CoinGecko quotes are never used as a price substitute or reference.
     if cfg.include_aggregate_as_reference:
         refs = [
             m
@@ -451,65 +348,71 @@ def tradable_depegs(report: ScanReport) -> list[DepegFinding]:
 
 
 _CLASS_ORDER = {
-    AlertClass.DEPEG: 0,
-    AlertClass.BASIS: 1,
-    AlertClass.FAMILY_BASIS: 2,
-    AlertClass.REFERENCE: 3,
+    AlertClass.PEG: 0,
+    AlertClass.DEPEG: 1,
+    AlertClass.BASIS: 2,
+    AlertClass.FAMILY_BASIS: 3,
+    AlertClass.REFERENCE: 4,
 }
 
 
 def _wanted_classes(also_basis: bool) -> set[AlertClass]:
-    wanted = {AlertClass.DEPEG}
+    wanted = {AlertClass.DEPEG, AlertClass.PEG}
     if also_basis:
         wanted |= {AlertClass.BASIS, AlertClass.FAMILY_BASIS, AlertClass.REFERENCE}
     return wanted
 
 
+def _format_fetch_errors(errors) -> str | None:
+    if not errors:
+        return None
+    bits: list[str] = []
+    for e in errors:
+        venue = e.get("venue") or "?"
+        err = (e.get("error") or "").strip()
+        status = e.get("status")
+        if len(err) > 180:
+            err = err[:180] + "..."
+        detail = err or (f"HTTP {status}" if status else "unknown error")
+        if status and str(status) not in detail:
+            detail = f"HTTP {status} {detail}"
+        bits.append(f"{venue}: {detail}")
+    return (
+        "无法从官方接口获取价格，不会用 CoinGecko 填补，"
+        f"将仅使用已拿到的可成交报价继续比较。失败 {len(errors)} 个场所: "
+        + "; ".join(bits)
+    )
+
+
 def format_scan_report(report: ScanReport, *, also_basis: bool = True) -> str:
-    """One consolidated alert block for a scan (stdout + a single log record).
+    """Final warning text for a scan (stdout + a single log record).
 
     Findings stay grouped by canonical_id. DEPEG and REFERENCE for the same
     venue/symbol appear together under that token, not as two top-level alarms.
-    The structured findings in the JSON report are unchanged.
+    Skip-list tokens are omitted from this text; the structured findings in
+    the JSON report are unchanged. If there is nothing to warn about, this
+    returns an empty string (no heartbeat). Fetch errors are still returned
+    so the scan can print an actionable reminder.
     """
     skip_ids = {str(x) for x in (getattr(report, "alert_skip_canonical_ids", None) or [])}
     eligible = [f for f in report.findings if f.alert_class in _wanted_classes(also_basis)]
-    omitted = sorted({f.canonical_id for f in eligible if f.canonical_id in skip_ids})
     shown = [f for f in eligible if f.canonical_id not in skip_ids]
     when = report.scanned_at.strftime("%Y-%m-%d %H:%M:%S")
     tz = report.timezone
-    lines: list[str] = [f"======== 扫描预警 {when} {tz} ========"]
-    err_line = None
-    if report.fetch_errors:
-        venues = ", ".join(e.get("venue", "?") for e in report.fetch_errors)
-        err_line = f"拉取失败 {len(report.fetch_errors)} 个场所: {venues}"
-    skip_line = None
-    if omitted:
-        skip_line = f"已省略跳过名单代币 {len(omitted)} 个: " + ", ".join(omitted)
+    err_line = _format_fetch_errors(report.fetch_errors)
 
     if not shown:
-        lines.append(f"报价 {report.quotes_used}/{report.quotes_in} 条可用  本轮无预警")
-        if err_line:
-            lines.append(err_line)
-        if skip_line:
-            lines.append(skip_line)
-        lines.append("======== 本轮预警结束 ========")
-        return "\n".join(lines)
+        return err_line or ""
+
+    lines: list[str] = [f"======== 扫描预警 {when} {tz} ========"]
+    if err_line:
+        lines.append(err_line)
+    lines.append("")
 
     by_cid: dict[str, list[DepegFinding]] = defaultdict(list)
     for f in shown:
         by_cid[f.canonical_id].append(f)
     cids = sorted(by_cid, key=lambda c: max(x.deviation_bps for x in by_cid[c]), reverse=True)
-    head = (
-        f"报价 {report.quotes_used}/{report.quotes_in} 条可用  "
-        f"预警代币 {len(cids)} 个（明细 {len(shown)} 条）"
-    )
-    if err_line:
-        head = f"{head}  {err_line}"
-    lines.append(head)
-    if skip_line:
-        lines.append(skip_line)
-    lines.append("")
 
     for cid in cids:
         lines.append(f"【{cid}】")
@@ -519,31 +422,23 @@ def format_scan_report(report: ScanReport, *, also_basis: bool = True) -> str:
             lines.append("  本组对比价格:")
             for m in group:
                 lines.append(_format_member_price(m, indent="    ", group_venues=group_venues))
-        by_quote: dict[tuple[str, str, str], list[DepegFinding]] = defaultdict(list)
+        by_quote: dict[tuple[str, str, str, str], list[DepegFinding]] = defaultdict(list)
         for f in by_cid[cid]:
             q = f.outlier.quote
-            by_quote[(q.venue, q.venue_symbol, q.market_type.value)].append(f)
+            by_quote[(q.venue, q.venue_symbol, q.market_type.value, getattr(q, "chain", None) or "")].append(f)
         quote_keys = sorted(
             by_quote,
             key=lambda k: max(x.deviation_bps for x in by_quote[k]),
             reverse=True,
-        )
-        saw_cg = any(
-            is_coingecko_quote(m.quote)
-            or is_coingecko_quote(f.outlier.quote)
-            or any(is_coingecko_quote(p.quote) for p in f.peers)
-            for f in by_cid[cid]
-            for m in (f.outlier,)
         )
         for key in quote_keys:
             items = by_quote[key]
             f0 = items[0]
             q = f0.outlier.quote
             price = f0.outlier.price_usd
-            src_tag = _quote_source_tag(q)
-            venue = _fill_display_venue(q, group_venues)
+            venue = q.venue or ""
             lines.append(
-                f"  {venue} {q.venue_symbol} {q.market_type.value}  ${price}  ({q.price_kind.value}{src_tag})"
+                f"  {venue} {q.venue_symbol} {q.market_type.value}  ${price}  ({q.price_kind.value})"
             )
             items_sorted = sorted(
                 items,
@@ -556,17 +451,6 @@ def format_scan_report(report: ScanReport, *, also_basis: bool = True) -> str:
                     f"    {f.alert_class.value.upper()}  偏离 {pct:.2f}%（阈值 {thresh_pct:.2f}%）  "
                     f"对照 {f.reference_label} ${f.reference_usd}"
                 )
-                if (
-                    f.alert_class == AlertClass.REFERENCE
-                    or is_coingecko_quote(q)
-                    or any(is_coingecko_quote(p.quote) for p in f.peers)
-                ):
-                    saw_cg = True
-        if saw_cg:
-            lines.append(
-                "      说明: 含非可交易填补价，"
-                "已纳入同一组 10% DEPEG 对照"
-            )
         lines.append("")
 
     lines.append("======== 本轮预警结束 ========")
@@ -574,7 +458,11 @@ def format_scan_report(report: ScanReport, *, also_basis: bool = True) -> str:
 
 
 def print_report(report: ScanReport, *, also_basis: bool = True) -> list[str]:
-    """Write one consolidated alert block to stdout and the rotating log."""
+    """Write the final warning (or a fetch-error reminder) to stdout and the log.
+
+    If the scan has no alerts and no fetch errors, print nothing.
+    """
     text = format_scan_report(report, also_basis=also_basis)
-    echo(text)
-    return [text]
+    if text:
+        echo(text)
+    return [text] if text else []

@@ -55,6 +55,9 @@ RAYDIUM_OFFICIAL_BASES = (
 DEXSCREENER_OFFICIAL_BASES = (
     "https://api.dexscreener.com",
 )
+CURVE_OFFICIAL_BASES = (
+    "https://prices.curve.finance",
+)
 COINGECKO_DEMO_BASE = "https://api.coingecko.com/api/v3"
 COINGECKO_PRO_BASE = "https://pro-api.coingecko.com/api/v3"
 CMC_PRO_BASE = "https://pro-api.coinmarketcap.com"
@@ -62,8 +65,12 @@ COINPAPRIKA_BASE = "https://api.coinpaprika.com/v1"
 
 CEX_VENUES = ("binance", "gate", "bitget", "bybit", "kraken", "okx")
 PERP_DEX_VENUES = ("hyperliquid", "aster", "lighter")
-ONCHAIN_VENUES = ("uniswap", "raydium")
+ONCHAIN_VENUES = ("uniswap", "raydium", "curve", "pancakeswap")
 ALL_VENUES = CEX_VENUES + PERP_DEX_VENUES + ONCHAIN_VENUES
+DEFAULT_STABLECOIN_TICKERS = (
+    "USDE", "DAI", "USDS", "RLUSD", "USDG", "USD1", "PYUSD",
+    "U", "USDF", "USDD", "USDGO", "USD0", "FDUSD",
+)
 
 
 def _table_market_types(value) -> list[str]:
@@ -150,6 +157,8 @@ class VenueConfig:
     base_urls: list[str] = field(default_factory=list)
     futures_base_urls: list[str] = field(default_factory=list)
     https_proxy: Optional[str] = None
+    # USD-M / fapi only. Spot must stay direct (data-api.binance.vision / existing fallback).
+    futures_https_proxy: Optional[str] = None
     timeout_seconds: float = 20.0
     relay_url: Optional[str] = None
     relay_token: Optional[str] = None
@@ -223,9 +232,17 @@ class AppConfig:
     compare_spot_vs_perp: bool = False  # deprecated/ignored: comparison is always unified
     compare_family: bool = False
     include_aggregate_as_reference: bool = False
-    volume_floor_usd: float = 500_000.0  # per-pair 30-day average daily USD volume floor
+    volume_floor_usd: float = 500_000.0  # CEX/perp per-pair 30-day average daily USD volume floor
     volume_window_days: int = 30
     volume_history_prefilter_24h_usd: float = 50_000.0  # skip 30d fetch for new tokens with tiny 24h
+    # On-chain subset (uniswap/raydium/curve/pancakeswap) — independent of CEX/perp 30d/$500k.
+    onchain_volume_floor_usd: float = 50_000.0  # 10d average daily USD volume, strictly greater than
+    onchain_volume_window_days: int = 10
+    onchain_allowed_chains: list[str] = field(default_factory=lambda: ["ethereum", "solana", "bsc"])
+    onchain_allowed_quotes: list[str] = field(default_factory=lambda: ["USDT", "USDC"])
+    # Independent of the general on-chain 10d / $50k subset floor.
+    onchain_stocks_volume_floor_usd: float = 10_000.0  # stock product-line 10d avg, strictly greater than
+    onchain_stocks_window_days: int = 10
     stable_quotes: list[str] = field(default_factory=lambda: ["USDT", "USDC", "USD", "FDUSD", "USDE", "DAI"])
     tokens_csv: Path = Path("data/tokens.csv")
     mappings_csv: Path = Path("data/mappings.csv")
@@ -233,6 +250,8 @@ class AppConfig:
     review_path: Path = Path("data/review_queue.json")
     meme_denylist_path: Path = Path("fixtures/meme_denylist.json")
     ticker_allowlist_path: Path = Path("fixtures/ticker_allowlist.json")
+    name_price_threshold_bps: float = 500.0  # mapping name+price fallback: 5% vs group median
+    cache_dir: Path = Path("cache/update-mappings")  # update-mappings fetch snapshots
     alert_skip_list_path: Path = Path("fixtures/alert_skip_list.yaml")
     alert_skip_canonical_ids: frozenset[str] = field(default_factory=frozenset)
     output_dir: Path = Path("data")
@@ -244,12 +263,13 @@ class AppConfig:
     relay_token: Optional[str] = None
     relay_mode: str = "fallback"
     coingecko_enabled: bool = False
-    coingecko_fallback: bool = True  # temporary fill when a venue/field fails
+    coingecko_fallback: bool = False  # retired: no longer fills scan/fetch prices
     coingecko_base: str = COINGECKO_DEMO_BASE
     cmc_enabled: bool = True  # mapping identity; requires CMC_PRO_API_KEY (or aliases)
     cmc_base: str = CMC_PRO_BASE
     paprika_enabled: bool = True  # mapping identity; official keyless public API
     paprika_base: str = COINPAPRIKA_BASE
+    stablecoin_monitor: "StablecoinMonitorConfig" = field(default_factory=lambda: StablecoinMonitorConfig())
     raw: dict[str, Any] = field(default_factory=dict)
 
     def threshold_for(self, canonical_id: str) -> float:
@@ -257,6 +277,24 @@ class AppConfig:
 
     def enabled_venues(self) -> list[VenueConfig]:
         return [v for v in self.venues.values() if v.enabled]
+
+
+@dataclass
+class StablecoinMonitorConfig:
+    """Dedicated stablecoin depeg monitor (independent of the token table)."""
+
+    enabled: bool = True
+    tickers: list[str] = field(default_factory=lambda: list(DEFAULT_STABLECOIN_TICKERS))
+    cex_venues: list[str] = field(default_factory=lambda: list(CEX_VENUES))
+    quotes: list[str] = field(default_factory=lambda: ["USDT", "USDC", "USD"])
+    average_daily_volume_usd: float = 50_000.0
+    window_days: int = 10
+    peg_threshold_bps: float = 500.0  # 5% from $1; alert if price < 0.95 or > 1.05
+    relative_threshold_bps: Optional[float] = None  # None = use depeg.default_threshold_bps (10%)
+    onchain_venues: list[str] = field(default_factory=lambda: list(ONCHAIN_VENUES))
+    onchain_chains: list[str] = field(default_factory=list)  # empty = use onchain.allowed_chains
+    onchain_quotes: list[str] = field(default_factory=list)  # empty = use onchain.allowed_quotes
+    assets: dict[str, Any] = field(default_factory=dict)
 
 
 def _default_bases(name: str) -> tuple[list[str], list[str]]:
@@ -272,8 +310,56 @@ def _default_bases(name: str) -> tuple[list[str], list[str]]:
         "lighter": (list(LIGHTER_OFFICIAL_BASES), []),
         "uniswap": (list(DEXSCREENER_OFFICIAL_BASES), []),
         "raydium": (list(RAYDIUM_OFFICIAL_BASES), []),
+        "curve": (list(CURVE_OFFICIAL_BASES), []),
+        "pancakeswap": (list(DEXSCREENER_OFFICIAL_BASES), []),
     }
     return mapping.get(name, ([], []))
+
+
+
+def _load_stablecoin_monitor(raw: dict[str, Any] | None) -> StablecoinMonitorConfig:
+    raw = raw or {}
+    tickers = [
+        str(x).strip().upper()
+        for x in (raw.get("tickers") or DEFAULT_STABLECOIN_TICKERS)
+        if str(x).strip()
+    ] or list(DEFAULT_STABLECOIN_TICKERS)
+    cex = [
+        str(x).strip().lower()
+        for x in (raw.get("cex_venues") or raw.get("venues") or CEX_VENUES)
+        if str(x).strip().lower() in CEX_VENUES
+    ] or list(CEX_VENUES)
+    quotes = [
+        str(x).strip().upper()
+        for x in (raw.get("quotes") or ["USDT", "USDC", "USD"])
+        if str(x).strip()
+    ] or ["USDT", "USDC", "USD"]
+    onchain_venues = [
+        str(x).strip().lower()
+        for x in (raw.get("onchain_venues") or ONCHAIN_VENUES)
+        if str(x).strip().lower() in ONCHAIN_VENUES
+    ] or list(ONCHAIN_VENUES)
+    onchain_chains = [
+        str(x).strip().lower()
+        for x in (raw.get("onchain_chains") or [])
+        if str(x).strip().lower() in {"ethereum", "solana", "bsc"}
+    ]
+    onchain_quotes = [str(x).strip().upper() for x in (raw.get("onchain_quotes") or []) if str(x).strip()]
+    rel = raw.get("relative_threshold_bps")
+    return StablecoinMonitorConfig(
+        enabled=bool(raw.get("enabled", True)),
+        tickers=tickers,
+        cex_venues=cex,
+        quotes=quotes,
+        average_daily_volume_usd=float(raw.get("average_daily_volume_usd") or raw.get("volume_floor_usd") or 50_000),
+        window_days=int(raw.get("window_days") or 10),
+        peg_threshold_bps=float(raw.get("peg_threshold_bps") or 500),
+        relative_threshold_bps=float(rel) if rel is not None and str(rel) != "" else None,
+        onchain_venues=onchain_venues,
+        onchain_chains=onchain_chains,
+        onchain_quotes=onchain_quotes,
+        assets=dict(raw.get("assets") or {}),
+    )
 
 
 def load_config(path: str | Path) -> AppConfig:
@@ -304,6 +390,7 @@ def load_config(path: str | Path) -> AppConfig:
     for name, item in (raw.get("venues") or {}).items():
         item = item or {}
         proxy = item.get("https_proxy") or item.get("socks_proxy") or env_proxy(name)
+        fut_proxy = item.get("futures_https_proxy") or os.environ.get(f"{str(name).upper()}_FUTURES_HTTPS_PROXY")
         v_relay = item.get("relay_url") or relay_url
         v_token = item.get("relay_token") or relay_token
         v_mode = str(item.get("relay_mode") or relay_mode or "fallback").lower()
@@ -315,13 +402,15 @@ def load_config(path: str | Path) -> AppConfig:
             base_urls=[str(x).rstrip("/") for x in _as_list(item.get("base_urls"))],
             futures_base_urls=[str(x).rstrip("/") for x in _as_list(item.get("futures_base_urls"))],
             https_proxy=proxy,
+            futures_https_proxy=str(fut_proxy) if fut_proxy else None,
             timeout_seconds=float(item.get("timeout_seconds") or 20),
             relay_url=str(v_relay).rstrip("/") if v_relay else None,
             relay_token=str(v_token) if v_token else None,
             relay_mode=v_mode,
             extra={k: v for k, v in item.items() if k not in {
                 "enabled", "market_types", "types", "symbols", "base_urls",
-                "futures_base_urls", "https_proxy", "socks_proxy", "timeout_seconds",
+                "futures_base_urls", "https_proxy", "socks_proxy", "futures_https_proxy",
+                "timeout_seconds",
                 "relay_url", "relay_token", "relay_mode",
             }},
         )
@@ -364,6 +453,12 @@ def load_config(path: str | Path) -> AppConfig:
         review_path=rel(mapping.get("review_path"), "data/review_queue.json"),
         meme_denylist_path=rel(mapping.get("meme_denylist_path"), "fixtures/meme_denylist.json"),
         ticker_allowlist_path=rel(mapping.get("ticker_allowlist_path"), "fixtures/ticker_allowlist.json"),
+        name_price_threshold_bps=float(
+            mapping["name_price_threshold_bps"]
+            if mapping.get("name_price_threshold_bps") is not None and str(mapping.get("name_price_threshold_bps")) != ""
+            else 500
+        ),
+        cache_dir=rel(mapping.get("cache_dir"), "cache/update-mappings"),
         alert_skip_list_path=rel(
             depeg.get("alert_skip_list") or mapping.get("alert_skip_list_path"),
             "fixtures/alert_skip_list.yaml",
@@ -377,11 +472,41 @@ def load_config(path: str | Path) -> AppConfig:
         relay_token=str(relay_token) if relay_token else None,
         relay_mode=relay_mode,
         coingecko_enabled=bool(gecko.get("enabled", False)),
-        coingecko_fallback=bool(gecko.get("fallback", True)),
+        coingecko_fallback=bool(gecko.get("fallback", False)),
         coingecko_base=str(gecko.get("base_url") or COINGECKO_DEMO_BASE).rstrip("/"),
         cmc_enabled=bool(cmc.get("enabled", True)),
         cmc_base=str(cmc.get("base_url") or CMC_PRO_BASE).rstrip("/"),
         paprika_enabled=bool(paprika.get("enabled", True)),
         paprika_base=str(paprika.get("base_url") or COINPAPRIKA_BASE).rstrip("/"),
+        onchain_volume_floor_usd=float(
+            (raw.get("onchain") or {}).get("average_daily_volume_usd")
+            or (raw.get("onchain") or {}).get("volume_floor_usd")
+            or 50_000
+        ),
+        onchain_volume_window_days=int(
+            (raw.get("onchain") or {}).get("window_days")
+            or (raw.get("onchain") or {}).get("volume_window_days")
+            or 10
+        ),
+        onchain_allowed_chains=[
+            str(x).strip().lower()
+            for x in ((raw.get("onchain") or {}).get("allowed_chains") or ["ethereum", "solana", "bsc"])
+            if str(x).strip().lower() in {"ethereum", "solana", "bsc"}
+        ] or ["ethereum", "solana", "bsc"],
+        onchain_allowed_quotes=[
+            str(x).strip().upper()
+            for x in ((raw.get("onchain") or {}).get("allowed_quotes") or ["USDT", "USDC"])
+        ],
+        onchain_stocks_volume_floor_usd=float(
+            ((raw.get("onchain_stocks") or {}).get("average_daily_volume_usd"))
+            or ((raw.get("onchain_stocks") or {}).get("volume_floor_usd"))
+            or 10_000
+        ),
+        onchain_stocks_window_days=int(
+            ((raw.get("onchain_stocks") or {}).get("window_days"))
+            or ((raw.get("onchain_stocks") or {}).get("volume_window_days"))
+            or 10
+        ),
+        stablecoin_monitor=_load_stablecoin_monitor(raw.get("stablecoin_monitor") or raw.get("stable_depeg") or {}),
         raw=raw,
     )

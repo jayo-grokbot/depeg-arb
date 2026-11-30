@@ -204,3 +204,43 @@ def test_coin_level_coingecko_does_not_qualify_a_pair():
     )
     assert table.canonical["asset:btc"].status != TokenStatus.ACTIVE
     assert "bybit|BTCUSDT|spot" not in table.mappings
+
+
+def test_onchain_curve_and_pancakeswap_are_left_for_subset():
+    """Existing on-chain rows must not be dropped as missing 30d CEX history."""
+    from depeg_arb.mapping.volume_filter import ONCHAIN_VENUES
+
+    assert ONCHAIN_VENUES == {"uniswap", "raydium", "curve", "pancakeswap"}
+    table = _table()
+    table.mappings["pancakeswap|AMZNB/USDT@bsc|spot"] = MappingRecord(
+        venue="pancakeswap",
+        venue_symbol="AMZNB/USDT@bsc",
+        market_type=MarketType.SPOT,
+        canonical_id="asset:btc",
+        confidence=MappingConfidence.CANONICAL,
+        status=MappingStatus.ACTIVE,
+        quote="USDT",
+        chain="bsc",
+        contract="0x1a4b499833a79a09ad7cf1d42d7dacf71e92eb00",
+    )
+    table.mappings["curve|LINK/USDC@ethereum|spot"] = MappingRecord(
+        venue="curve",
+        venue_symbol="LINK/USDC@ethereum",
+        market_type=MarketType.SPOT,
+        canonical_id="asset:btc",
+        confidence=MappingConfidence.CANONICAL,
+        status=MappingStatus.ACTIVE,
+        quote="USDC",
+        chain="ethereum",
+        contract="0xlink",
+    )
+    series = {"asset:btc": [_pair_series("binance", "BTC/USDT", "spot", 2000000)]}
+    apply_volume_filter(
+        table, {}, floor_usd=Decimal("500000"),
+        venue_series=series, window_days=30, today=TODAY,
+    )
+    assert table.canonical["asset:btc"].status == TokenStatus.ACTIVE
+    assert "pancakeswap|AMZNB/USDT@bsc|spot" in table.mappings
+    assert "curve|LINK/USDC@ethereum|spot" in table.mappings
+    assert table.mappings["pancakeswap|AMZNB/USDT@bsc|spot"].status == MappingStatus.ACTIVE
+

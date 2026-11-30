@@ -44,6 +44,8 @@ def q(
     volume: str | None = "1000000",
     liquidity: str | None = None,
     now: datetime | None = None,
+    chain: str | None = None,
+    pair_address: str | None = None,
 ) -> PriceQuote:
     now = now or utcnow()
     quoted = now - timedelta(seconds=age_seconds)
@@ -63,6 +65,8 @@ def q(
         liquidity_usd=Decimal(liquidity) if liquidity is not None else None,
         canonical_id=canonical_id,
         tradable=tradable,
+        chain=chain,
+        pair_address=pair_address,
     )
 
 

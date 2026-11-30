@@ -17,10 +17,12 @@ Docs:
 - Binance spot klines: https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints
 - Gate candlesticks: https://www.gate.com/docs/developers/apiv4/en/#market-candlesticks
 - Bitget candles: https://www.bitget.com/api-doc/spot/market/Get-Candlesticks
-- Kraken OHLC: https://docs.kraken.com/api/docs/rest-api/get-ohlc-data
+- Kraken spot OHLC: https://docs.kraken.com/api/docs/rest-api/get-ohlc-data
+- Kraken futures candles: https://docs.kraken.com/api-reference/candles/market-candles
 - OKX history-candles: https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-candlesticks-history
 - Bybit kline: https://bybit-exchange.github.io/docs/v5/market/kline
 - Hyperliquid candleSnapshot: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint
+- Lighter candles: https://docs.lighter.xyz/api/candlesticks/candles
 - Aster (Binance-shaped): https://docs.asterdex.com/for-developers/aster-api/api-documentation
 - CoinGecko market_chart: https://docs.coingecko.com/reference/coins-id-market-chart
 """
@@ -28,7 +30,7 @@ Docs:
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Callable, Iterable, Optional
@@ -257,6 +259,12 @@ def parse_kraken_ohlc(data: Any, *, close_is_usd: bool = True) -> dict[date, Dec
 
 
 def parse_hyperliquid_candles(rows: Any) -> dict[date, Decimal]:
+    """Official candleSnapshot: `n` is trade count, `v` is base volume.
+
+    USD notional is `v *` typical price (close `c`, or vwap if present).
+    Never treat `n` as volume. A true quote/notional field is used only when
+    it exists under a notional name (not `n`).
+    """
     out: dict[date, Decimal] = {}
     if not isinstance(rows, list):
         return out
@@ -270,8 +278,45 @@ def parse_hyperliquid_candles(rows: Any) -> dict[date, Decimal]:
             day = _day_from_sec(ts)
         except (TypeError, ValueError, OSError):
             continue
-        # Prefer notional if present; else base volume * close.
-        vol = dec(row.get("n")) or dec(row.get("quote_volume"))
+        vol = None
+        for key in ("quote_volume", "quoteVolume", "notional"):
+            vol = dec(row.get(key))
+            if vol is not None:
+                break
+        if vol is None:
+            base = dec(row.get("v"))
+            px = dec(row.get("c")) or dec(row.get("vwap"))
+            if base is not None and px is not None:
+                vol = base * px
+        if vol is None:
+            continue
+        out[day] = vol
+    return out
+
+
+def parse_lighter_candles(data: Any) -> dict[date, Decimal]:
+    """Lighter GET /api/v1/candles: `v` is base volume, `V` is quote notional.
+
+    Prefer `V`. If it is missing, use `v * c`. Never treat `i` or `n` as volume.
+    """
+    out: dict[date, Decimal] = {}
+    rows = []
+    if isinstance(data, dict):
+        raw = data.get("c") or data.get("candles") or data.get("data") or []
+        rows = raw if isinstance(raw, list) else []
+    elif isinstance(data, list):
+        rows = data
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        ts = row.get("t") or row.get("T") or row.get("time")
+        if ts is None:
+            continue
+        try:
+            day = _day_from_sec(ts)
+        except (TypeError, ValueError, OSError):
+            continue
+        vol = dec(row.get("V")) or dec(row.get("quote_volume"))
         if vol is None:
             base = dec(row.get("v"))
             px = dec(row.get("c"))
@@ -280,6 +325,36 @@ def parse_hyperliquid_candles(rows: Any) -> dict[date, Decimal]:
         if vol is None:
             continue
         out[day] = vol
+    return out
+
+
+def parse_kraken_futures_candles(data: Any) -> dict[date, Decimal]:
+    """Kraken Futures GET /api/charts/v1/{tick_type}/{symbol}/{resolution}.
+
+    `volume` is base size; USD notional is volume * close.
+    """
+    out: dict[date, Decimal] = {}
+    rows = []
+    if isinstance(data, dict):
+        raw = data.get("candles") or data.get("data") or []
+        rows = raw if isinstance(raw, list) else []
+    elif isinstance(data, list):
+        rows = data
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        ts = row.get("time") or row.get("t")
+        if ts is None:
+            continue
+        try:
+            day = _day_from_sec(ts)
+        except (TypeError, ValueError, OSError):
+            continue
+        base = dec(row.get("volume"))
+        px = dec(row.get("close")) or dec(row.get("c"))
+        if base is None or px is None:
+            continue
+        out[day] = base * px
     return out
 
 
@@ -424,17 +499,31 @@ class HistoryFetcher:
         self.errors: list[dict[str, Any]] = []
         self._clients: dict[str, RestClient] = {}
 
-    def _client_for(self, venue: str) -> tuple[RestClient, VenueConfig] | None:
+    def _client_for(self, venue: str, path: str = "") -> tuple[RestClient, VenueConfig] | None:
         vcfg = (self.cfg.venues or {}).get(venue)
         if vcfg is None:
             return None
-        if venue not in self._clients:
+        key = venue
+        if venue == "binance":
+            # fapi/dapi may use futures_https_proxy; spot klines stay direct.
+            key = "binance:futures" if str(path).startswith(("/fapi/", "/dapi/")) else "binance:spot"
+        if key not in self._clients:
             adapter = self.adapters.get(venue)
-            if adapter is not None and hasattr(adapter, "client"):
-                self._clients[venue] = adapter.client
+            if venue == "binance" and key == "binance:futures":
+                if adapter is not None and hasattr(adapter, "fut_client"):
+                    self._clients[key] = adapter.fut_client
+                else:
+                    self._clients[key] = RestClient(replace(vcfg, https_proxy=getattr(vcfg, "futures_https_proxy", None)))
+            elif venue == "binance":
+                if adapter is not None and hasattr(adapter, "spot_client"):
+                    self._clients[key] = adapter.spot_client
+                else:
+                    self._clients[key] = RestClient(replace(vcfg, https_proxy=None))
+            elif adapter is not None and hasattr(adapter, "client"):
+                self._clients[key] = adapter.client
             else:
-                self._clients[venue] = RestClient(vcfg)
-        return self._clients[venue], vcfg
+                self._clients[key] = RestClient(vcfg)
+        return self._clients[key], vcfg
 
     def fetch_series(self, rec, limit: int = 31) -> VenueDaySeries:
         venue = rec.venue
@@ -455,10 +544,12 @@ class HistoryFetcher:
             ("okx", "spot"): self._okx,
             ("okx", "swap"): self._okx,
             ("kraken", "spot"): self._kraken_spot,
+            ("kraken", "swap"): self._kraken_swap,
             ("bybit", "spot"): self._bybit,
             ("bybit", "swap"): self._bybit,
             ("aster", "swap"): self._aster,
             ("hyperliquid", "swap"): self._hyperliquid,
+            ("lighter", "swap"): self._lighter,
         }.get((venue, mt))
         if fn is None:
             base.error = "no_official_history_endpoint"
@@ -481,7 +572,7 @@ class HistoryFetcher:
         return base
 
     def _get(self, venue: str, bases: list[str], path: str, params=None):
-        pair = self._client_for(venue)
+        pair = self._client_for(venue, path)
         if pair is None:
             raise RuntimeError(f"no_venue_config:{venue}")
         client, _ = pair
@@ -547,6 +638,17 @@ class HistoryFetcher:
         res = self._get("kraken", list(vcfg.base_urls), "/0/public/OHLC", {"pair": pair, "interval": 1440})
         return parse_kraken_ohlc(res.data), res.endpoint_used
 
+    def _kraken_swap(self, rec, limit=31):
+        vcfg = self.cfg.venues["kraken"]
+        symbol = rec.venue_instrument_id or rec.venue_symbol
+        res = self._get(
+            "kraken",
+            list(vcfg.futures_base_urls or vcfg.base_urls),
+            f"/api/charts/v1/trade/{symbol}/1d",
+            {"count": int(limit)},
+        )
+        return parse_kraken_futures_candles(res.data), res.endpoint_used
+
     def _bybit(self, rec, limit=31):
         vcfg = self.cfg.venues["bybit"]
         mt = rec.market_type.value if hasattr(rec.market_type, "value") else str(rec.market_type)
@@ -580,6 +682,25 @@ class HistoryFetcher:
         )
         return parse_hyperliquid_candles(res.data), res.endpoint_used
 
+    def _lighter(self, rec, limit=31):
+        vcfg = self.cfg.venues["lighter"]
+        market_id = rec.venue_instrument_id or rec.venue_symbol
+        end = int(datetime.now(timezone.utc).timestamp() * 1000)
+        start = end - (int(limit) + 2) * 86400 * 1000
+        res = self._get(
+            "lighter",
+            list(vcfg.base_urls),
+            "/api/v1/candles",
+            {
+                "market_id": market_id,
+                "resolution": "1d",
+                "start_timestamp": start,
+                "end_timestamp": end,
+                "count_back": int(limit),
+            },
+        )
+        return parse_lighter_candles(res.data), res.endpoint_used
+
 
 def _stable_quote(rec, stables: set[str]) -> bool:
     q = (getattr(rec, "quote", None) or getattr(rec, "quote_native", None) or "").upper()
@@ -591,6 +712,9 @@ def _stable_quote(rec, stables: set[str]) -> bool:
 
 
 def collect_mapped_instruments(table: TokenTable, stables: list[str]) -> list:
+    """CEX/perp instruments only. On-chain mappings use the 10d pool path later."""
+    from .onchain_subset import ONCHAIN_VENUES
+
     want = {s.upper() for s in stables}
     out = []
     for rec in table.mappings.values():
@@ -602,9 +726,138 @@ def collect_mapped_instruments(table: TokenTable, stables: list[str]) -> list:
             continue
         if rec.canonical_id not in table.canonical:
             continue
+        if (rec.venue or "").lower() in ONCHAIN_VENUES:
+            continue
         if not _stable_quote(rec, want):
             continue
         out.append(rec)
+    return out
+
+
+REVIEW_HISTORY_CANONICAL_ID = "review:pending"
+
+
+def _market_type_value(mt) -> str:
+    return mt.value if hasattr(mt, "value") else str(mt or "")
+
+
+def history_target_from_review_item(item: dict[str, Any]):
+    """Minimal record HistoryFetcher.fetch_series can use (not a table mapping)."""
+    from types import SimpleNamespace
+
+    mt = item.get("market_type") or "spot"
+    if hasattr(mt, "value"):
+        mt_val = mt.value
+        mt_obj = mt
+    else:
+        mt_val = str(mt)
+        try:
+            mt_obj = MarketType(mt_val)
+        except Exception:
+            mt_obj = mt_val
+    quote = item.get("quote_native") or item.get("quote")
+    return SimpleNamespace(
+        venue=str(item.get("venue") or "").lower(),
+        venue_symbol=str(item.get("venue_symbol") or ""),
+        market_type=mt_obj,
+        venue_instrument_id=item.get("venue_instrument_id") or None,
+        base_native=item.get("base_native"),
+        quote=quote,
+        quote_native=quote,
+        canonical_id=str(item.get("suggested_canonical_id") or REVIEW_HISTORY_CANONICAL_ID),
+    )
+
+
+def _lookup_cached_series(fetch_cache, venue: str, market_type: str, *symbols: str) -> VenueDaySeries:
+    """Replay lookup that does not fail the rebuild if a review key is absent."""
+    last_exc = None
+    seen: set[str] = set()
+    for raw in symbols:
+        sym = str(raw or "")
+        if not sym or sym in seen:
+            continue
+        seen.add(sym)
+        try:
+            return fetch_cache.require_history_series(venue, market_type, sym)
+        except Exception as exc:
+            last_exc = exc
+            if type(exc).__name__ != "MappingCacheMiss":
+                raise
+    return VenueDaySeries(
+        venue=venue,
+        market_type=market_type,
+        symbol=next((str(s) for s in symbols if s), ""),
+        days={},
+        error="no_history" if last_exc is None else "cache_miss",
+    )
+
+
+def _index_review_series(rec, series: VenueDaySeries) -> dict[tuple[str, str, str], VenueDaySeries]:
+    mt = _market_type_value(rec.market_type)
+    out: dict[tuple[str, str, str], VenueDaySeries] = {}
+    for sym in (rec.venue_symbol, rec.venue_instrument_id, getattr(series, "symbol", None)):
+        if sym:
+            out[(rec.venue, str(sym), mt)] = series
+    return out
+
+
+def review_history_for_cache(
+    series_by_key: dict[tuple[str, str, str], VenueDaySeries],
+) -> dict[str, list[VenueDaySeries]]:
+    unique: list[VenueDaySeries] = []
+    seen: set[int] = set()
+    for series in series_by_key.values():
+        sid = id(series)
+        if sid in seen:
+            continue
+        seen.add(sid)
+        unique.append(series)
+    return {REVIEW_HISTORY_CANONICAL_ID: unique} if unique else {}
+
+
+def fetch_review_candidate_history(
+    cfg: AppConfig,
+    items: list[dict[str, Any]],
+    *,
+    adapters=None,
+    fetcher: HistoryFetcher | None = None,
+    concurrency: int | None = None,
+    fetch_cache=None,
+) -> dict[tuple[str, str, str], VenueDaySeries]:
+    """Official 1d klines for review candidates. Reuses HistoryFetcher; same metric path."""
+    recs = [history_target_from_review_item(item) for item in (items or [])]
+    out: dict[tuple[str, str, str], VenueDaySeries] = {}
+    if not recs:
+        return out
+    if fetch_cache is not None and getattr(fetch_cache, "is_replay", False):
+        for rec in recs:
+            mt = _market_type_value(rec.market_type)
+            series = _lookup_cached_series(
+                fetch_cache,
+                rec.venue,
+                mt,
+                rec.venue_instrument_id,
+                rec.venue_symbol,
+            )
+            out.update(_index_review_series(rec, series))
+        return out
+    fetcher = fetcher or HistoryFetcher(cfg, adapters)
+    workers = max(1, int(concurrency or cfg.fetch_concurrency or 4))
+    limit = int(cfg.volume_window_days or 30) + 1
+
+    def _one(rec):
+        return rec, fetcher.fetch_series(rec, limit=limit)
+
+    if workers == 1:
+        done = [_one(r) for r in recs]
+    else:
+        done = []
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_one, r) for r in recs]
+            for fut in as_completed(futs):
+                done.append(fut.result())
+    for rec, series in done:
+        out.update(_index_review_series(rec, series))
     return out
 
 
@@ -615,9 +868,19 @@ def fetch_all_venue_history(
     adapters=None,
     fetcher: HistoryFetcher | None = None,
     concurrency: int | None = None,
+    fetch_cache=None,
+    extra_series: dict[str, list[VenueDaySeries]] | None = None,
 ) -> dict[str, list[VenueDaySeries]]:
-    fetcher = fetcher or HistoryFetcher(cfg, adapters)
     recs = collect_mapped_instruments(table, cfg.stable_quotes or STABLE_DEFAULT)
+    if fetch_cache is not None and getattr(fetch_cache, "is_replay", False):
+        out: dict[str, list[VenueDaySeries]] = {}
+        for rec in recs:
+            mt = rec.market_type.value if hasattr(rec.market_type, "value") else str(rec.market_type)
+            symbol = rec.venue_instrument_id or rec.venue_symbol or ""
+            series = fetch_cache.require_history_series(rec.venue, mt, symbol)
+            out.setdefault(rec.canonical_id, []).append(series)
+        return out
+    fetcher = fetcher or HistoryFetcher(cfg, adapters)
     out: dict[str, list[VenueDaySeries]] = {}
     workers = max(1, int(concurrency or cfg.fetch_concurrency or 4))
 
@@ -634,6 +897,11 @@ def fetch_all_venue_history(
                 done.append(fut.result())
     for cid, series in done:
         out.setdefault(cid, []).append(series)
+    if extra_series:
+        for cid, series_list in extra_series.items():
+            out.setdefault(cid, []).extend(series_list)
+    if fetch_cache is not None and getattr(fetch_cache, "is_record", False):
+        fetch_cache.save_history(out)
     return out
 
 

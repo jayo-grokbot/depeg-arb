@@ -3,18 +3,44 @@
 Auto-write CANONICAL only when identity is stable:
 - chain + contract already in the table
 - official CoinGecko / CoinMarketCap / CoinPaprika coin id
-- same venue native instrument id already mapped (symbol rename)
 - an explicit ticker allowlist entry (resolved onto an existing / CoinGecko-style id)
-- otherwise, same normalized name/ticker AND a USD price within the depeg band
-  (default 10%) of a reference mid/last already available for that canonical
-  (`name_and_price_proximity`). If two canonicals share the name, auto-map only
-  when exactly one also has a close price; otherwise review, never guess.
-  No price on either side means this fallback is not used.
+- tokenized equities with issuer + ISIN
+- otherwise, leftover listings are compared by product-line-restored
+  underlying ticker and official venue USD price (`name_and_price_proximity`).
+  Prefix/suffix restore is per product line (rStocks, xStocks, bStocks,
+  Reality, trailing-X / Gate-G, *STOCK), not a global strip, so spots,
+  tokenized stocks, perps, and on-chain listings of the same underlying can
+  group when the restored names match and every official USD price is
+  strictly within 5% (500 bps) of the group median. If exactly one existing
+  canonical already matches that underlying and its mapped-venue official
+  median is within 5%, leftovers attach to it (including `asset:` rows) and
+  no new `listed:` id is created. If several existing wrappers match and
+  their prices also sit in the same 5% band, they are merged onto one
+  winner (volume-admitted first, then most mapped venues). A new
+  `listed:{normalized_u}` is created only when no existing canonical
+  matches and at least two leftover CEX/perp venues form one tight cluster.
+  A single-venue leftover cannot create a `listed:` token by itself, but it
+  may attach to an existing match or join a multi-venue cluster. Same
+  restored U that splits into two or more 2-venue price clusters goes to
+  review. On-chain venues never create a new canonical here; they may only
+  attach to a CEX/perp-established one. Unpriced listings cannot join an
+  auto group. USDT/USDC/USD are treated as USD. Prices must be official
+  venue last/mark, never CoinGecko or CoinPaprika. Leverage / 1000x /
+  TQQQ-style products are not stripped to an unlevered underlying.
 
-Everything else goes to the review queue and is never silently merged,
-including unique-looking ticker collisions. Wrapped / bridged assets are
-not auto-merged into the underlying. Tokenized equities need issuer + ISIN.
-Dated futures never enter the table. This identity path does not admit volume.
+Everything else is a review *candidate* and is never silently merged,
+including unique-looking ticker collisions. A candidate enters
+``data/review_queue.json`` only if that listing also clears the same
+CEX/perp admission floor: official 30-day arithmetic mean daily USD
+volume, missing days omitted not zeroed, strictly greater than $500,000
+(``pair_average_usd`` / ``complete_window``). Below-floor, no-history,
+or blocked uncertain-identity listings are dropped from review (counted
+as ``review_dropped_volume``); they are not queued and are not mapped.
+Listings with no identity hint stay ``ignored_unmapped`` and are never
+queued, even if volume is high. Dated futures never enter the table.
+Identity matching itself does not admit volume; mapped instruments still
+go through the later per-pair 30-day filter, and review uses that same
+metric before anything is written to the queue.
 """
 
 from __future__ import annotations
@@ -29,6 +55,17 @@ from typing import Any, Optional
 from ..models import CanonicalInstrument, MappingConfidence, MappingRecord, MappingStatus, TokenStatus, VenueInstrument, is_table_market_type, jsonable
 from .table import TokenTable, load_review_queue, save_review_queue
 from .onchain_subset import ONCHAIN_VENUES
+from .product_line import (
+    normalize_token_name,
+    restore_canonical_keys,
+    restore_instrument,
+    ticker_like_text,
+)
+
+# Name+price identity fallback. Distinct from depeg.default_threshold_bps (10% alerts).
+DEFAULT_NAME_PRICE_THRESHOLD_BPS = 500.0  # 5%, strictly below the group median
+LISTED_CANONICAL_PREFIX = "listed:"
+VENUE_USD_QUOTES = frozenset({"USD", "USDT", "USDC"})
 
 
 @dataclass
@@ -36,11 +73,13 @@ class UpdateProposal:
     new_canonicals: list[CanonicalInstrument] = field(default_factory=list)
     new_canonical_mappings: list[MappingRecord] = field(default_factory=list)
     delisted: list[MappingRecord] = field(default_factory=list)
-    renames: list[dict[str, Any]] = field(default_factory=list)
     review_items: list[dict[str, Any]] = field(default_factory=list)
     unchanged: int = 0
     ignored_unmapped: int = 0  # listed but no identity hint — not queued
-    name_and_price_proximity: int = 0  # auto-mapped by same name + close USD price
+    review_dropped_volume: int = 0  # identity-uncertain but below floor / no history / blocked
+    review_dropped_items: list[dict[str, Any]] = field(default_factory=list)
+    name_and_price_proximity: int = 0  # auto-mapped by restored name + close USD price
+    canonical_merges: list[dict[str, Any]] = field(default_factory=list)
 
     def apply(self, table: TokenTable) -> TokenTable:
         for inst in self.new_canonicals:
@@ -60,15 +99,15 @@ class UpdateProposal:
             table.mappings[rec.key()] = rec
         for rec in self.new_canonical_mappings:
             table.mappings[rec.key()] = rec
-        for item in self.renames:
-            old_key = item.get("old_key")
-            if old_key and old_key in table.mappings and old_key != item["new"].key():
-                old = table.mappings[old_key]
-                old.confidence = MappingConfidence.DELISTED
-                old.status = MappingStatus.DELISTED
-                old.evidence = list(old.evidence) + [f"renamed_to:{item['new'].venue_symbol}"]
-                table.mappings[old_key] = old
-            table.mappings[item["new"].key()] = item["new"]
+        for merge in self.canonical_merges:
+            winner = table.canonical.get(str(merge.get("winner") or ""))
+            if not winner:
+                continue
+            for loser_id in merge.get("losers") or []:
+                loser = table.canonical.get(str(loser_id))
+                if not loser:
+                    continue
+                _absorb_canonical_aliases(winner, loser)
         return table
 
 
@@ -95,7 +134,7 @@ def propose_updates(
     gecko_contract_index: Optional[dict[str, str]] = None,
     markets_meta: Optional[dict[str, dict[str, Any]]] = None,
     contracts_by_gecko: Optional[dict[str, list]] = None,
-    price_threshold_bps: float = 1000.0,
+    price_threshold_bps: float = DEFAULT_NAME_PRICE_THRESHOLD_BPS,
 ) -> UpdateProposal:
     allow = ticker_allowlist or {}
     gecko_contract_index = gecko_contract_index or {}
@@ -134,11 +173,6 @@ def propose_updates(
     listings = [i for i in listings if is_table_market_type(i.market_type)]
 
     listed_keys = {i.mapping_key() for i in listings}
-    listed_by_native: dict[tuple[str, str], VenueInstrument] = {}
-    for inst in listings:
-        if inst.venue_instrument_id:
-            listed_by_native[(inst.venue, inst.venue_instrument_id)] = inst
-
     listed_venues = {i.venue for i in listings}
 
     for key, rec in table.mappings.items():
@@ -153,8 +187,6 @@ def propose_updates(
         if rec.venue not in listed_venues:
             continue
         if key in listed_keys:
-            continue
-        if rec.venue_instrument_id and (rec.venue, rec.venue_instrument_id) in listed_by_native:
             continue
         gone = MappingRecord(
             venue=rec.venue,
@@ -178,42 +210,43 @@ def propose_updates(
 
     leftover: list[tuple[VenueInstrument, Optional[str], list[str], bool]] = []
     prices_by_canonical: dict[str, list[Decimal]] = {}
+    mapped_listings: dict[str, list[VenueInstrument]] = {}
+
+    def _collect_mapped(cid: str, inst: VenueInstrument) -> None:
+        mapped_listings.setdefault(cid, []).append(inst)
+        px = official_venue_usd_price(inst)
+        if px is not None:
+            prices_by_canonical.setdefault(cid, []).append(px)
+
     for inst in listings:
-        if inst.venue in ONCHAIN_VENUES:
-            # Uniswap/Raydium never admit new canonicals; mappings are attached
-            # later only for tokens already admitted on CEX/perp DEX.
-            continue
         existing = table.mappings.get(inst.mapping_key())
+        if inst.venue in ONCHAIN_VENUES:
+            # On-chain venues never create / admit a new canonical on this path.
+            # Already-mapped rows still contribute official prices; unmapped
+            # rows may later attach to a CEX/perp-established canonical.
+            if existing and existing.confidence == MappingConfidence.CANONICAL and existing.status == MappingStatus.ACTIVE:
+                proposal.unchanged += 1
+                _collect_mapped(existing.canonical_id, inst)
+                continue
+            leftover.append((inst, None, ["onchain_attach_only"], False))
+            continue
         if existing and existing.confidence == MappingConfidence.CANONICAL and existing.status == MappingStatus.ACTIVE:
             proposal.unchanged += 1
-            if inst.price_usd is not None:
-                prices_by_canonical.setdefault(existing.canonical_id, []).append(inst.price_usd)
+            _collect_mapped(existing.canonical_id, inst)
             continue
 
-        if inst.venue_instrument_id:
-            prev = table.by_venue_instrument_id(inst.venue, inst.venue_instrument_id)
-            if prev and prev.venue_symbol != inst.venue_symbol:
-                new = MappingRecord(
-                    venue=inst.venue,
-                    venue_symbol=inst.venue_symbol,
-                    market_type=inst.market_type,
-                    canonical_id=prev.canonical_id,
-                    confidence=MappingConfidence.CANONICAL,
-                    evidence=list(prev.evidence) + [f"renamed_from:{prev.venue_symbol}", "venue_instrument_id"],
-                    source="updater",
-                    updated_at=now,
-                    venue_instrument_id=inst.venue_instrument_id,
-                    quote=inst.quote_native,
-                    base_native=inst.base_native,
-                    status=MappingStatus.ACTIVE,
-                    chain=inst.chain,
-                    contract=inst.contract,
-                    pair_address=inst.pair_address,
-                    dex_id=inst.dex_id,
+        # A previously delisted row whose exact listing key is still on the
+        # venue is re-processed as a current listing. Do not treat a
+        # same-venue instrument id on another symbol/market as a rename.
+        if existing and existing.status == MappingStatus.DELISTED:
+            if existing.canonical_id and (
+                existing.canonical_id in table.canonical or existing.canonical_id in pending_gecko
+            ):
+                evidence = list(existing.evidence or []) + ["relisted_in_latest_listings"]
+                proposal.new_canonical_mappings.append(
+                    _mapping_from_inst(inst, existing.canonical_id, evidence, now)
                 )
-                proposal.renames.append({"old_key": prev.key(), "new": new})
-                if inst.price_usd is not None:
-                    prices_by_canonical.setdefault(prev.canonical_id, []).append(inst.price_usd)
+                _collect_mapped(existing.canonical_id, inst)
                 continue
 
         resolved, evidence, auto = _resolve(table, inst, allow, gecko_contract_index, pending_gecko=pending_gecko, markets_meta=markets_meta)
@@ -232,38 +265,19 @@ def propose_updates(
             proposal.new_canonical_mappings.append(
                 _mapping_from_inst(inst, resolved, evidence, now)
             )
-            if inst.price_usd is not None:
-                prices_by_canonical.setdefault(resolved, []).append(inst.price_usd)
+            _collect_mapped(resolved, inst)
             continue
         leftover.append((inst, resolved, evidence, auto))
 
-    catalog: list[CanonicalInstrument] = list(table.canonical.values())
-    seen_cids = set(table.canonical)
-    for c in list(proposal.new_canonicals) + list(pending_gecko.values()):
-        if c.canonical_id not in seen_cids:
-            catalog.append(c)
-            seen_cids.add(c.canonical_id)
-
-    still: list[tuple[VenueInstrument, Optional[str], list[str], bool]] = []
-    for inst, resolved, evidence, auto in leftover:
-        hit, ev, ok = resolve_name_and_price(
-            inst,
-            catalog,
-            markets_meta=markets_meta,
-            prices_by_canonical=prices_by_canonical,
-            threshold_bps=price_threshold_bps,
-        )
-        if ok and hit:
-            proposal.name_and_price_proximity += 1
-            proposal.new_canonical_mappings.append(
-                _mapping_from_inst(inst, hit, ev, now)
-            )
-            if inst.price_usd is not None:
-                prices_by_canonical.setdefault(hit, []).append(inst.price_usd)
-            continue
-        if ev and ev != ["no_name_match"]:
-            evidence = list(evidence or []) + ev
-        still.append((inst, resolved, evidence, auto))
+    still = apply_name_and_price_fallback(
+        leftover,
+        proposal,
+        table=table,
+        threshold_bps=price_threshold_bps,
+        now=now,
+        prices_by_canonical=prices_by_canonical,
+        mapped_listings=mapped_listings,
+    )
 
     for inst, resolved, evidence, auto in still:
         # Do not flood the review queue with the entire long-tail listing book.
@@ -303,11 +317,6 @@ def propose_updates(
     return proposal
 
 
-def normalize_token_name(value: str | None) -> str:
-    """Case-insensitive, trimmed name/ticker key. Internal whitespace collapsed."""
-    return " ".join((value or "").strip().casefold().split())
-
-
 def canonical_name_keys(tok: CanonicalInstrument) -> set[str]:
     keys = set()
     for raw in (
@@ -335,8 +344,8 @@ def names_match(inst: VenueInstrument, tok: CanonicalInstrument) -> bool:
     return bool(instrument_name_keys(inst) & canonical_name_keys(tok))
 
 
-def prices_are_close(instrument_usd: Decimal, reference_usd: Decimal, threshold_bps: float = 1000.0) -> bool:
-    """True when |inst - ref| / ref is strictly below the depeg threshold (default 10%)."""
+def prices_are_close(instrument_usd: Decimal, reference_usd: Decimal, threshold_bps: float = DEFAULT_NAME_PRICE_THRESHOLD_BPS) -> bool:
+    """True when |inst - ref| / ref is strictly below the band (default 5% = 500 bps)."""
     if instrument_usd is None or reference_usd is None:
         return False
     if instrument_usd <= 0 or reference_usd <= 0:
@@ -358,79 +367,642 @@ def _median_decimal(values: list[Decimal]) -> Optional[Decimal]:
     return (xs[mid - 1] + xs[mid]) / Decimal(2)
 
 
-def reference_price_usd(
-    tok: CanonicalInstrument,
-    *,
-    markets_meta: Optional[dict[str, dict[str, Any]]] = None,
-    venue_prices: Optional[list[Decimal]] = None,
-) -> Optional[Decimal]:
-    """Prefer the median of already-mapped venue USD prices; else official aggregate."""
-    med = _median_decimal(list(venue_prices or []))
-    if med is not None:
-        return med
-    gid = tok.coingecko_id or ""
-    meta = (markets_meta or {}).get(gid) or {}
-    raw = meta.get("current_price")
-    if raw is None or raw == "":
-        return None
-    try:
-        px = Decimal(str(raw))
-    except Exception:
-        return None
-    return px if px > 0 else None
+def official_venue_usd_price(inst: VenueInstrument) -> Optional[Decimal]:
+    """Official venue USD last/mark already on the listing, if usable.
 
-
-def resolve_name_and_price(
-    inst: VenueInstrument,
-    catalog: list[CanonicalInstrument],
-    *,
-    markets_meta: Optional[dict[str, dict[str, Any]]] = None,
-    prices_by_canonical: Optional[dict[str, list[Decimal]]] = None,
-    threshold_bps: float = 1000.0,
-) -> tuple[Optional[str], list[str], bool]:
-    """Auto-map when the normalized name matches and exactly one candidate is price-close.
-
-    Does not create a new canonical. If no instrument or reference price is
-    available, this fallback is not used.
+    Only USDT, USDC, and USD quotes are treated as USD. CoinGecko / CoinPaprika
+    prices must not be written onto `price_usd` for this fallback.
     """
-    name_hits = [c for c in catalog if names_match(inst, c)]
-    if not name_hits:
-        return None, ["no_name_match"], False
-    inst_px = inst.price_usd
-    close: list[tuple[CanonicalInstrument, Decimal]] = []
-    evidence: list[str] = []
-    prices_by_canonical = prices_by_canonical or {}
-    for tok in name_hits:
-        ref = reference_price_usd(
-            tok,
-            markets_meta=markets_meta,
-            venue_prices=prices_by_canonical.get(tok.canonical_id) or [],
-        )
-        if inst_px is None or ref is None:
-            evidence.append(f"name_hit:{tok.canonical_id}:no_price")
-            continue
-        if prices_are_close(inst_px, ref, threshold_bps):
-            close.append((tok, ref))
-            evidence.append(f"name_hit:{tok.canonical_id}:price_close:inst={inst_px}:ref={ref}")
+    px = getattr(inst, "price_usd", None)
+    if px is None or px <= 0:
+        return None
+    quote = (inst.quote_native or "").upper()
+    if quote not in VENUE_USD_QUOTES:
+        return None
+    return px
+
+
+def listed_canonical_id(name_key: str) -> str:
+    """Stable id for a venue-name cluster. Never `asset:{coingecko_id}` or a raw ticker."""
+    slug = normalize_token_name(name_key)
+    slug = "".join(ch if ch.isalnum() or ch in "-_." else "-" for ch in slug)
+    slug = "-".join(part for part in slug.replace("_", "-").split("-") if part) or "unknown"
+    return f"{LISTED_CANONICAL_PREFIX}{slug}"
+
+
+def cluster_priced_by_median_band(
+    rows: list[tuple[VenueInstrument, Decimal]],
+    threshold_bps: float = DEFAULT_NAME_PRICE_THRESHOLD_BPS,
+) -> list[list[tuple[VenueInstrument, Decimal]]]:
+    """Split sorted prices into contiguous groups tight around each group's median.
+
+    A candidate set is tight when every price satisfies
+    `|p - median| / median < threshold` (default 5%). Listings are sorted by
+    price and the next point starts a new cluster when adding it would break
+    tightness.
+    """
+    ordered = sorted(rows, key=lambda item: item[1])
+    clusters: list[list[tuple[VenueInstrument, Decimal]]] = []
+    current: list[tuple[VenueInstrument, Decimal]] = []
+    for item in ordered:
+        candidate = current + [item]
+        prices = [px for _, px in candidate]
+        med = _median_decimal(prices)
+        if current and (med is None or any(not prices_are_close(px, med, threshold_bps) for px in prices)):
+            clusters.append(current)
+            current = [item]
         else:
-            evidence.append(f"name_hit:{tok.canonical_id}:price_far:inst={inst_px}:ref={ref}")
-    if len(close) == 1:
-        tok, ref = close[0]
-        ev = [
-            "name_and_price_proximity",
-            f"name={normalize_token_name(inst.base_native)}",
-            f"canonical={tok.canonical_id}",
-            f"instrument_usd={inst_px}",
-            f"reference_usd={ref}",
-            f"threshold_bps={threshold_bps}",
+            current = candidate
+    if current:
+        clusters.append(current)
+    return clusters
+
+
+def _venues_of(rows: list[tuple[VenueInstrument, Decimal]] | list[VenueInstrument]) -> set[str]:
+    out: set[str] = set()
+    for item in rows:
+        inst = item[0] if isinstance(item, tuple) else item
+        if inst.venue:
+            out.add(inst.venue.lower())
+    return out
+
+
+def _preferred_display_name(members: list[VenueInstrument], name_key: str) -> str:
+    # Prefer the restored underlying ticker (AAPL) over a product-line raw code.
+    u = (name_key or "").strip()
+    if u:
+        return u.upper()
+    counts: dict[str, int] = {}
+    for inst in members:
+        raw = (inst.base_native or "").strip() or (inst.equity_ticker or "").strip()
+        if raw:
+            counts[raw] = counts.get(raw, 0) + 1
+    if counts:
+        return max(counts.items(), key=lambda kv: (kv[1], kv[0]))[0]
+    return "UNKNOWN"
+
+
+def _listed_canonical(
+    canonical_id: str,
+    members: list[VenueInstrument],
+    name_key: str,
+    now: datetime,
+) -> CanonicalInstrument:
+    display = _preferred_display_name(members, name_key)
+    aliases = []
+    if display:
+        aliases.append(display)
+    for inst in members:
+        for raw in (inst.base_native, inst.equity_ticker):
+            if raw and raw not in aliases:
+                aliases.append(raw)
+    return CanonicalInstrument(
+        canonical_id=canonical_id,
+        display_name=display,
+        kind="crypto_asset",
+        coingecko_id=None,
+        aliases=aliases,
+        status=TokenStatus.REVIEW,
+        updated_at=now,
+        volume_note="provisional_pending_30d_volume",
+    )
+
+
+def _is_cex_perp_venue(venue: str | None) -> bool:
+    return bool(venue) and venue.lower() not in ONCHAIN_VENUES
+
+
+def _cex_venues_of(rows: list[tuple[VenueInstrument, Decimal]] | list[VenueInstrument]) -> set[str]:
+    out: set[str] = set()
+    for item in rows:
+        inst = item[0] if isinstance(item, tuple) else item
+        if _is_cex_perp_venue(inst.venue):
+            out.add(inst.venue.lower())
+    return out
+
+
+def _is_volume_admitted(tok: CanonicalInstrument) -> bool:
+    if tok.status in {TokenStatus.BELOW_VOLUME_FLOOR, TokenStatus.REVIEW, TokenStatus.INACTIVE}:
+        return False
+    if tok.status != TokenStatus.ACTIVE:
+        return False
+    vol = tok.volume_30d_avg_usd
+    return vol is not None and vol > 0
+
+
+def _mapped_venue_count(table: TokenTable, proposal: UpdateProposal, canonical_id: str) -> int:
+    venues: set[str] = set()
+    for rec in table.mappings.values():
+        if rec.canonical_id == canonical_id and rec.status == MappingStatus.ACTIVE and rec.confidence == MappingConfidence.CANONICAL:
+            if rec.venue:
+                venues.add(rec.venue.lower())
+    for rec in proposal.new_canonical_mappings:
+        if rec.canonical_id == canonical_id and rec.status == MappingStatus.ACTIVE:
+            if rec.venue:
+                venues.add(rec.venue.lower())
+    return len(venues)
+
+
+def _pick_merge_winner(
+    candidates: list[CanonicalInstrument],
+    table: TokenTable,
+    proposal: UpdateProposal,
+) -> CanonicalInstrument:
+    def key(tok: CanonicalInstrument):
+        return (
+            0 if _is_volume_admitted(tok) else 1,
+            -_mapped_venue_count(table, proposal, tok.canonical_id),
+            0 if tok.coingecko_id else 1,
+            0 if (tok.canonical_id or "").startswith("asset:") else 1,
+            tok.canonical_id,
+        )
+    return sorted(candidates, key=key)[0]
+
+
+def _absorb_canonical_aliases(winner: CanonicalInstrument, loser: CanonicalInstrument) -> None:
+    have = {a for a in (winner.aliases or [])}
+    def add(raw: str | None) -> None:
+        s = (raw or "").strip()
+        if s and s not in have and s != winner.canonical_id:
+            winner.aliases = list(winner.aliases or []) + [s]
+            have.add(s)
+    for a in loser.aliases or []:
+        add(a)
+    add(loser.equity_ticker)
+    if ticker_like_text(loser.display_name):
+        add(loser.display_name)
+    suffix = (loser.canonical_id or "").split(":")[-1]
+    if ticker_like_text(suffix):
+        add(suffix.upper() if suffix.islower() and suffix.isalpha() else suffix)
+    if not winner.equity_ticker and loser.equity_ticker:
+        winner.equity_ticker = loser.equity_ticker
+
+
+def _existing_canonicals(table: TokenTable, proposal: UpdateProposal) -> list[CanonicalInstrument]:
+    seen: set[str] = set()
+    out: list[CanonicalInstrument] = []
+    for tok in list(table.canonical.values()) + list(proposal.new_canonicals):
+        if not tok.canonical_id or tok.canonical_id in seen:
+            continue
+        seen.add(tok.canonical_id)
+        out.append(tok)
+    return out
+
+
+def _canonical_restored_keys(
+    tok: CanonicalInstrument,
+    mapped_listings: dict[str, list[VenueInstrument]],
+) -> set[str]:
+    bases: list[tuple[str | None, str | None]] = []
+    for inst in mapped_listings.get(tok.canonical_id) or []:
+        bases.append((inst.base_native, inst.venue, inst.market_type))
+        if inst.equity_ticker:
+            bases.append((inst.equity_ticker, inst.venue, inst.market_type))
+    suffix = (tok.canonical_id or "").split(":")[-1]
+    return restore_canonical_keys(
+        list(tok.aliases or []),
+        equity_ticker=tok.equity_ticker,
+        display_name=tok.display_name,
+        canonical_suffix=suffix,
+        mapped_bases=bases,
+    )
+
+
+def _mapping_from_record(rec: MappingRecord, canonical_id: str, evidence: list[str], now: datetime) -> MappingRecord:
+    return MappingRecord(
+        venue=rec.venue,
+        venue_symbol=rec.venue_symbol,
+        market_type=rec.market_type,
+        canonical_id=canonical_id,
+        confidence=MappingConfidence.CANONICAL,
+        evidence=list(evidence or []),
+        source="updater",
+        updated_at=now,
+        venue_instrument_id=rec.venue_instrument_id,
+        quote=rec.quote,
+        base_native=rec.base_native,
+        status=MappingStatus.ACTIVE,
+        chain=rec.chain,
+        contract=rec.contract,
+        pair_address=rec.pair_address,
+        dex_id=rec.dex_id,
+    )
+
+
+def apply_name_and_price_fallback(
+    leftover: list[tuple[VenueInstrument, Optional[str], list[str], bool]],
+    proposal: UpdateProposal,
+    *,
+    table: TokenTable,
+    threshold_bps: float = DEFAULT_NAME_PRICE_THRESHOLD_BPS,
+    now: Optional[datetime] = None,
+    prices_by_canonical: Optional[dict[str, list[Decimal]]] = None,
+    mapped_listings: Optional[dict[str, list[VenueInstrument]]] = None,
+) -> list[tuple[VenueInstrument, Optional[str], list[str], bool]]:
+    """Group leftovers by product-line-restored U and official venue USD prices.
+
+    May attach to an existing canonical (including `asset:` rows) when the
+    restored name and 5% official-price test pass, merge several matching
+    wrappers onto one winner, or create `listed:{u}` when no existing row
+    matches and at least two CEX/perp venues form one tight cluster.
+    """
+    now = now or datetime.now(timezone.utc)
+    prices_by_canonical = prices_by_canonical or {}
+    mapped_listings = mapped_listings or {}
+    if not leftover:
+        return []
+
+    leftover_meta = {id(inst): (resolved, list(evidence or []), auto) for inst, resolved, evidence, auto in leftover}
+    leftovers = [item[0] for item in leftover]
+    restored_of: dict[int, object] = {}
+    by_u: dict[str, list[VenueInstrument]] = {}
+    for inst in leftovers:
+        restored = restore_instrument(inst)
+        restored_of[id(inst)] = restored
+        if not restored.primary and not restored.candidates:
+            continue
+        for key in restored.candidates:
+            by_u.setdefault(key, []).append(inst)
+
+    existing_rows = _existing_canonicals(table, proposal)
+    keys_of: dict[str, set[str]] = {tok.canonical_id: _canonical_restored_keys(tok, mapped_listings) for tok in existing_rows}
+
+    auto_by_inst: dict[int, list[str]] = {}
+    review_by_inst: dict[int, list[str]] = {}
+    auto_members: dict[str, list[VenueInstrument]] = {}
+    auto_meta: dict[str, tuple[str, Decimal, float, str]] = {}  # cid -> (u, median, threshold, how)
+    planned_merges: list[dict[str, Any]] = []
+    remap_records: list[MappingRecord] = []
+
+    def mark_review(inst: VenueInstrument, *tags: str) -> None:
+        review_by_inst.setdefault(id(inst), []).extend(tags)
+
+    def mark_auto(inst: VenueInstrument, cid: str) -> None:
+        auto_by_inst.setdefault(id(inst), []).append(cid)
+
+    def inst_allows_u(inst: VenueInstrument, u: str) -> bool:
+        restored = restored_of.get(id(inst))
+        if restored is None or u not in restored.candidates:
+            return False
+        # Very short leftover of a leading-X strip (XV→V): only use this U when
+        # it is the listing's primary, or a unique price confirm happens later
+        # against others that have U as primary / an existing canonical.
+        if restored.short_risky and u != restored.primary and len(u) <= 1:
+            return restored.confident_for(u)
+        return True
+
+    def unique_group(insts: list[VenueInstrument]) -> list[VenueInstrument]:
+        out: list[VenueInstrument] = []
+        seen: set[int] = set()
+        for inst in insts:
+            if id(inst) in seen:
+                continue
+            seen.add(id(inst))
+            out.append(inst)
+        return out
+
+    def existing_for_u(u: str) -> list[CanonicalInstrument]:
+        return [tok for tok in existing_rows if u in (keys_of.get(tok.canonical_id) or ())]
+
+    def official_med(cid: str) -> Optional[Decimal]:
+        return _median_decimal(list(prices_by_canonical.get(cid) or []))
+
+    for u in sorted(by_u, key=lambda x: (len(x), x)):
+        group = unique_group([inst for inst in by_u[u] if inst_allows_u(inst, u)])
+        # Include short_risky listings only if some other member has U as primary
+        # or an existing canonical already uses U — that is the unique confirm path.
+        has_primary = any((restored_of[id(i)].primary == u) for i in group if restored_of.get(id(i)))
+        existing = existing_for_u(u)
+        if not has_primary and not existing:
+            # Drop short-risky-only members that reached this U only via optional strip
+            # when nobody's primary is U and no canonical owns U.
+            trimmed = []
+            for inst in group:
+                restored = restored_of[id(inst)]
+                if restored.short_risky and u != restored.primary and len(u) <= 1:
+                    continue
+                trimmed.append(inst)
+            group = trimmed
+        if not group:
+            continue
+        group = [
+            inst
+            for inst in group
+            if id(inst) not in auto_by_inst
+            and "name_and_price_ambiguous" not in (review_by_inst.get(id(inst)) or [])
         ]
-        return tok.canonical_id, ev, True
-    if len(name_hits) > 1 or len(close) > 1:
-        evidence.append("name_and_price_ambiguous")
-    else:
-        evidence.append("name_and_price_not_close")
-    suggested = close[0][0].canonical_id if len(close) == 1 else (name_hits[0].canonical_id if len(name_hits) == 1 else None)
-    return suggested, evidence, False
+        if not group:
+            continue
+
+        priced: list[tuple[VenueInstrument, Decimal]] = []
+        unpriced: list[VenueInstrument] = []
+        for inst in group:
+            px = official_venue_usd_price(inst)
+            if px is None:
+                unpriced.append(inst)
+            else:
+                priced.append((inst, px))
+        clusters = cluster_priced_by_median_band(priced, threshold_bps) if priced else []
+        eligible = [c for c in clusters if len(_cex_venues_of(c)) >= 2]
+        cross_cex = len(_cex_venues_of(group)) >= 2
+
+        if len(eligible) >= 2:
+            for inst in group:
+                mark_review(inst, "name_and_price_ambiguous", f"name_cluster:{u}")
+            continue
+
+        # Existing wrappers matching U, with official mapped-venue medians.
+        existing_priced: list[tuple[CanonicalInstrument, Decimal]] = []
+        existing_unpriced: list[CanonicalInstrument] = []
+        for tok in existing:
+            med = official_med(tok.canonical_id)
+            if med is None:
+                existing_unpriced.append(tok)
+            else:
+                existing_priced.append((tok, med))
+
+        merge_winner: Optional[CanonicalInstrument] = None
+        merge_losers: list[CanonicalInstrument] = []
+        if len(existing_priced) >= 2:
+            meds = [m for _, m in existing_priced]
+            wrappers_tight = True
+            wrap_med = _median_decimal(meds)
+            if wrap_med is None:
+                wrappers_tight = False
+            else:
+                wrappers_tight = all(prices_are_close(m, wrap_med, threshold_bps) for m in meds)
+            if wrappers_tight:
+                merge_winner = _pick_merge_winner([t for t, _ in existing_priced], table, proposal)
+                merge_losers = [t for t, _ in existing_priced if t.canonical_id != merge_winner.canonical_id]
+            else:
+                # Several existing wrappers match U but disagree on price.
+                for inst in group:
+                    mark_review(inst, "name_and_price_ambiguous", f"name_cluster:{u}", "existing_wrappers_price_split")
+                continue
+
+        close_existing: list[tuple[CanonicalInstrument, Decimal]] = []
+        leftover_ref: Optional[Decimal] = None
+        chosen: Optional[list[tuple[VenueInstrument, Decimal]]] = eligible[0] if len(eligible) == 1 else None
+        if chosen is None and len(clusters) == 1:
+            chosen = clusters[0]  # may be a single-venue leftover cluster
+        elif chosen is None and len(clusters) > 1:
+            # Multiple leftover price clusters, at most one is 2-venue eligible
+            # (eligible>=2 already reviewed). Attach only the cluster that sits
+            # in the existing median band; the others go to review.
+            chosen = None
+
+        if chosen:
+            leftover_ref = _median_decimal([px for _, px in chosen])
+
+        # Compare leftover cluster (or each leftover cluster) to existing medians.
+        target_med_source: Optional[Decimal] = None
+        if merge_winner is not None:
+            target_med_source = official_med(merge_winner.canonical_id) or leftover_ref
+        elif len(existing_priced) == 1:
+            target_med_source = existing_priced[0][1]
+
+        def cluster_close_to(existing_med: Decimal, cluster: list[tuple[VenueInstrument, Decimal]]) -> bool:
+            cmed = _median_decimal([px for _, px in cluster])
+            return cmed is not None and prices_are_close(cmed, existing_med, threshold_bps)
+
+        attach_to: Optional[CanonicalInstrument] = None
+        attach_cluster: Optional[list[tuple[VenueInstrument, Decimal]]] = None
+
+        if target_med_source is not None:
+            if chosen is not None and cluster_close_to(target_med_source, chosen):
+                attach_cluster = chosen
+                attach_to = merge_winner or (existing_priced[0][0] if existing_priced else None)
+            elif chosen is None and clusters:
+                close_clusters = [c for c in clusters if cluster_close_to(target_med_source, c)]
+                if len(close_clusters) == 1:
+                    attach_cluster = close_clusters[0]
+                    attach_to = merge_winner or (existing_priced[0][0] if existing_priced else None)
+                    for c in clusters:
+                        if c is not attach_cluster:
+                            cmed = _median_decimal([px for _, px in c])
+                            for inst, px in c:
+                                mark_review(inst, "name_and_price_outside_band", f"name_cluster:{u}", f"instrument_usd={px}", f"reference_usd={target_med_source}")
+                elif len(close_clusters) > 1:
+                    for inst in group:
+                        mark_review(inst, "name_and_price_ambiguous", f"name_cluster:{u}")
+                    continue
+                else:
+                    for inst, px in priced:
+                        mark_review(inst, "name_and_price_not_close", f"name_cluster:{u}", f"instrument_usd={px}", f"reference_usd={target_med_source}")
+                    for inst in unpriced:
+                        mark_review(inst, "name_and_price_no_venue_price", f"name_cluster:{u}")
+                    continue
+            elif chosen is not None and not cluster_close_to(target_med_source, chosen):
+                # Leftover tight cluster (or single-venue cluster) not within 5% of existing.
+                # Do not create a competing listed:{u}.
+                for inst, px in (chosen or []):
+                    mark_review(inst, "name_and_price_not_close", f"name_cluster:{u}", f"instrument_usd={px}", f"reference_usd={target_med_source}")
+                for inst in unpriced:
+                    mark_review(inst, "name_and_price_no_venue_price", f"name_cluster:{u}")
+                # leftover priced outside chosen already handled if we had eligible
+                continue
+            elif not priced and existing:
+                # Name matches an existing canonical but leftovers have no official price.
+                for inst in unpriced:
+                    mark_review(inst, "name_and_price_no_venue_price", f"name_cluster:{u}", f"existing:{existing[0].canonical_id}")
+                continue
+        elif existing and not existing_priced:
+            # Existing name match but the already-mapped rows have no official USD
+            # price this run — do not auto-attach or create a competing listed: id.
+            if priced and (chosen or cross_cex or existing):
+                for inst in group:
+                    if official_venue_usd_price(inst) is None:
+                        mark_review(inst, "name_and_price_no_venue_price", f"name_cluster:{u}", f"existing:{existing[0].canonical_id}")
+                    else:
+                        mark_review(inst, "name_and_price_no_venue_price", f"name_cluster:{u}", f"existing:{existing[0].canonical_id}", "existing_mapped_unpriced")
+            continue
+        elif existing_priced and leftover_ref is not None and attach_to is None:
+            # Multiple priced leftovers in one cluster already handled; unique existing
+            # not close would have continued. If unique existing but chosen is None...
+            close_hits = [(t, m) for t, m in existing_priced if leftover_ref is not None and prices_are_close(leftover_ref, m, threshold_bps)]
+            if len(close_hits) == 1:
+                attach_to = close_hits[0][0]
+                attach_cluster = chosen
+            elif len(close_hits) > 1 and merge_winner is None:
+                for inst in group:
+                    mark_review(inst, "name_and_price_ambiguous", f"name_cluster:{u}")
+                continue
+
+        # Single leftover venue close to an existing canonical: attach (no create).
+        if attach_to is None and chosen is not None and existing_priced and leftover_ref is not None:
+            close_hits = [(t, m) for t, m in existing_priced if prices_are_close(leftover_ref, m, threshold_bps)]
+            if merge_winner is not None and official_med(merge_winner.canonical_id) is not None:
+                if prices_are_close(leftover_ref, official_med(merge_winner.canonical_id), threshold_bps):
+                    attach_to = merge_winner
+                    attach_cluster = chosen
+            elif len(close_hits) == 1:
+                attach_to = close_hits[0][0]
+                attach_cluster = chosen
+            elif len(close_hits) > 1:
+                for inst in group:
+                    mark_review(inst, "name_and_price_ambiguous", f"name_cluster:{u}")
+                continue
+
+        if attach_to is not None and attach_cluster:
+            cid = attach_to.canonical_id
+            med = official_med(cid)
+            cmed = _median_decimal([px for _, px in attach_cluster] + (list(prices_by_canonical.get(cid) or [])))
+            med = cmed or med
+            if med is None:
+                for inst in group:
+                    mark_review(inst, "name_and_price_no_venue_price", f"name_cluster:{u}")
+                continue
+            chosen_ids = {id(inst) for inst, _ in attach_cluster}
+            auto_members.setdefault(cid, [])
+            how = "attached_existing_canonical"
+            if merge_winner is not None and merge_losers:
+                how = "attached_after_canonical_merge"
+                planned_merges.append({
+                    "winner": cid,
+                    "losers": [t.canonical_id for t in merge_losers],
+                    "name": u,
+                    "threshold_bps": threshold_bps,
+                    "reason": "volume_admitted" if _is_volume_admitted(attach_to) else "most_mapped_venues",
+                    "reference_usd": str(med),
+                })
+                # Remap already-written wrapper listings onto the winner.
+                loser_ids = {t.canonical_id for t in merge_losers}
+                ev_merge_base = [
+                    "name_and_price_canonical_merge",
+                    f"merged_into:{cid}",
+                    f"name={u}",
+                    f"threshold_bps={threshold_bps}",
+                    f"reference_usd={med}",
+                ]
+                for rec in list(table.mappings.values()):
+                    if rec.canonical_id in loser_ids and rec.status == MappingStatus.ACTIVE and rec.confidence == MappingConfidence.CANONICAL:
+                        ev = ev_merge_base + [f"merged_from:{rec.canonical_id}"]
+                        remap_records.append(_mapping_from_record(rec, cid, ev, now))
+                for rec in list(proposal.new_canonical_mappings):
+                    if rec.canonical_id in loser_ids:
+                        old = rec.canonical_id
+                        rec.canonical_id = cid
+                        rec.evidence = list(rec.evidence or []) + ev_merge_base + [f"merged_from:{old}"]
+                for tok in merge_losers:
+                    keys_of.setdefault(cid, set()).update(keys_of.get(tok.canonical_id) or ())
+                    for inst in list(mapped_listings.get(tok.canonical_id) or []):
+                        mapped_listings.setdefault(cid, []).append(inst)
+                        px = official_venue_usd_price(inst)
+                        if px is not None:
+                            prices_by_canonical.setdefault(cid, []).append(px)
+            for inst, _px in attach_cluster:
+                # On-chain members may attach to this already-established canonical.
+                mark_auto(inst, cid)
+                if inst not in auto_members[cid]:
+                    auto_members[cid].append(inst)
+            auto_meta[cid] = (u, med, threshold_bps, how)
+            for inst, px in priced:
+                if id(inst) not in chosen_ids:
+                    mark_review(inst, "name_and_price_outside_band", f"name_cluster:{u}", f"instrument_usd={px}", f"reference_usd={med}")
+            for inst in unpriced:
+                mark_review(inst, "name_and_price_no_venue_price", f"name_cluster:{u}")
+            continue
+
+        # No existing canonical matches this U (or none could be priced-matched).
+        if existing:
+            # Name matched something but we did not attach — already reviewed above,
+            # or leftover single-venue with no existing price.
+            if not any(id(inst) in review_by_inst or id(inst) in auto_by_inst for inst in group):
+                for inst in group:
+                    mark_review(inst, "name_and_price_not_close" if official_venue_usd_price(inst) else "name_and_price_no_venue_price", f"name_cluster:{u}")
+            continue
+
+        if chosen is not None and len(_cex_venues_of(chosen)) >= 2:
+            cid = listed_canonical_id(u)
+            prices = [px for _, px in chosen]
+            med = _median_decimal(prices)
+            if med is None:
+                for inst in group:
+                    mark_review(inst, "name_and_price_no_venue_price", f"name_cluster:{u}")
+                continue
+            chosen_ids = {id(inst) for inst, _ in chosen}
+            auto_members.setdefault(cid, [])
+            for inst, _px in chosen:
+                mark_auto(inst, cid)
+                if inst not in auto_members[cid]:
+                    auto_members[cid].append(inst)
+            auto_meta[cid] = (u, med, threshold_bps, "new_canonical_from_listed_name")
+            for inst, px in priced:
+                if id(inst) not in chosen_ids:
+                    mark_review(inst, "name_and_price_outside_band", f"name_cluster:{u}", f"instrument_usd={px}", f"reference_usd={med}")
+            for inst in unpriced:
+                if _is_cex_perp_venue(inst.venue) or inst.venue in ONCHAIN_VENUES:
+                    mark_review(inst, "name_and_price_no_venue_price", f"name_cluster:{u}")
+            continue
+
+        # No create. Cross-CEX leftovers of this U go to review; single-venue
+        # leftovers stay ignored unless some other hint already exists.
+        # On-chain-only groups never create and stay unattached without a target.
+        if cross_cex:
+            tags = [f"name_cluster:{u}"]
+            if len(clusters) >= 2:
+                tags.append("name_and_price_ambiguous")
+            elif priced and unpriced:
+                tags.append("name_and_price_no_venue_price")
+            elif priced:
+                tags.append("name_and_price_not_close")
+            else:
+                tags.append("name_and_price_no_venue_price")
+            for inst in group:
+                mark_review(inst, *tags)
+        # else: single CEX venue or on-chain-only — leave unmapped
+
+    # Apply remaps from wrapper merges first (existing table rows).
+    seen_remap: set[str] = set()
+    for rec in remap_records:
+        if rec.key() in seen_remap:
+            continue
+        seen_remap.add(rec.key())
+        proposal.new_canonical_mappings.append(rec)
+    for merge in planned_merges:
+        if all(m.get("winner") != merge.get("winner") or m.get("losers") != merge.get("losers") for m in proposal.canonical_merges):
+            proposal.canonical_merges.append(merge)
+
+    still: list[tuple[VenueInstrument, Optional[str], list[str], bool]] = []
+    for inst in leftovers:
+        iid = id(inst)
+        cids = list(dict.fromkeys(auto_by_inst.get(iid) or []))
+        review_tags = list(dict.fromkeys(review_by_inst.get(iid) or []))
+        resolved, evidence, auto = leftover_meta[iid]
+        if "name_and_price_ambiguous" in review_tags:
+            evidence = list(evidence or []) + review_tags
+            still.append((inst, None, evidence, False))
+            continue
+        if len(cids) > 1:
+            evidence = list(evidence or []) + ["name_and_price_ambiguous", "name_and_price_conflicting_names"] + [f"canonical={c}" for c in cids]
+            still.append((inst, None, evidence, False))
+            continue
+        if len(cids) == 1:
+            cid = cids[0]
+            name_key, med, thr, how = auto_meta[cid]
+            ev = [
+                "name_and_price_proximity",
+                how,
+                f"name={name_key}",
+                f"canonical={cid}",
+                f"instrument_usd={official_venue_usd_price(inst)}",
+                f"reference_usd={med}",
+                f"threshold_bps={thr}",
+            ]
+            if cid.startswith(LISTED_CANONICAL_PREFIX) and cid not in table.canonical and all(c.canonical_id != cid for c in proposal.new_canonicals):
+                proposal.new_canonicals.append(_listed_canonical(cid, auto_members.get(cid) or [inst], name_key, now))
+            proposal.new_canonical_mappings.append(_mapping_from_inst(inst, cid, ev, now))
+            proposal.name_and_price_proximity += 1
+            px = official_venue_usd_price(inst)
+            if px is not None:
+                prices_by_canonical.setdefault(cid, []).append(px)
+            continue
+        if review_tags:
+            evidence = list(evidence or []) + review_tags
+            still.append((inst, resolved, evidence, auto))
+        else:
+            still.append((inst, resolved, evidence, auto))
+    return still
 
 
 def _mapping_from_inst(inst: VenueInstrument, canonical_id: str, evidence: list[str], now: datetime) -> MappingRecord:
@@ -697,14 +1269,103 @@ def proposal_summary(proposal: UpdateProposal) -> dict[str, Any]:
         "new_canonical": len(proposal.new_canonicals),
         "new_mappings": len(proposal.new_canonical_mappings),
         "delisted": len(proposal.delisted),
-        "renames": len(proposal.renames),
+        "renames": 0,
         "review": len(proposal.review_items),
         "unchanged": proposal.unchanged,
         "ignored_unmapped": proposal.ignored_unmapped,
+        "review_dropped_volume": proposal.review_dropped_volume,
+        "review_dropped_items": proposal.review_dropped_items,
         "name_and_price_proximity": proposal.name_and_price_proximity,
+        "canonical_merges": proposal.canonical_merges,
         "new_canonicals": [jsonable(c) for c in proposal.new_canonicals],
         "new_canonical_mappings": [jsonable(m) for m in proposal.new_canonical_mappings],
         "delisted_mappings": [jsonable(m) for m in proposal.delisted],
-        "renames": [{"old_key": r["old_key"], "new": jsonable(r["new"])} for r in proposal.renames],
         "review_items": proposal.review_items,
     }
+
+def _review_market_type(item: dict[str, Any]) -> str:
+    mt = item.get("market_type")
+    return mt.value if hasattr(mt, "value") else str(mt or "")
+
+
+def _series_for_review_item(item: dict[str, Any], series_by_key: dict[tuple[str, str, str], Any]):
+    venue = str(item.get("venue") or "").lower()
+    mt = _review_market_type(item)
+    seen: set[str] = set()
+    for raw in (item.get("venue_symbol"), item.get("venue_instrument_id")):
+        sym = str(raw or "")
+        if not sym or sym in seen:
+            continue
+        seen.add(sym)
+        series = series_by_key.get((venue, sym, mt))
+        if series is not None:
+            return series
+    return None
+
+
+def filter_review_items_by_volume(
+    items: list[dict[str, Any]],
+    series_by_key: dict[tuple[str, str, str], Any],
+    *,
+    floor_usd: Decimal,
+    window_days: int = 30,
+    today=None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Keep review candidates only when official 30d pair average is strictly above floor.
+
+    The metric is ``pair_average_usd`` / ``complete_window`` — the same
+    per-pair admission rule as mapped instruments. Below-floor, no_history,
+    and blocked series never enter the review queue.
+    """
+    from .history import pair_average_usd
+
+    floor = Decimal(str(floor_usd))
+    kept: list[dict[str, Any]] = []
+    dropped: list[dict[str, Any]] = []
+    for item in items:
+        series = _series_for_review_item(item, series_by_key)
+        if series is None:
+            avg, n, src = Decimal(0), 0, "no_history"
+            reason = "no_history"
+        else:
+            avg, n, _missing, src = pair_average_usd(series, window_days, today=today)
+            if src == "blocked":
+                reason = "blocked"
+            elif src == "no_history" or n <= 0:
+                reason = "no_history"
+            elif avg <= floor:
+                reason = "below_pair_volume_floor"
+            else:
+                reason = "above_pair_volume_floor"
+        row = dict(item)
+        row["volume_30d_avg_usd"] = format(avg, "f")
+        row["volume_30d_days"] = n
+        row["volume_source"] = src
+        if reason == "above_pair_volume_floor":
+            kept.append(row)
+        else:
+            row["volume_drop_reason"] = reason
+            dropped.append(row)
+    return kept, dropped
+
+
+def apply_review_volume_filter(
+    proposal: UpdateProposal,
+    series_by_key: dict[tuple[str, str, str], Any],
+    *,
+    floor_usd: Decimal,
+    window_days: int = 30,
+    today=None,
+) -> UpdateProposal:
+    """Replace proposal.review_items with the volume-qualified subset."""
+    kept, dropped = filter_review_items_by_volume(
+        proposal.review_items,
+        series_by_key,
+        floor_usd=floor_usd,
+        window_days=window_days,
+        today=today,
+    )
+    proposal.review_items = kept
+    proposal.review_dropped_volume = len(dropped)
+    proposal.review_dropped_items = dropped
+    return proposal

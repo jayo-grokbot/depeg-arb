@@ -20,8 +20,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
+from ..config import CEX_VENUES
 from ..mapping.table import TokenTable
 from ..models import MappingRecord, MarketType, PriceQuote, VenueInstrument, utcnow
+from ..adapters.spot_tickers import collect_all_spot_quotes, remember_spot_universe
 
 
 @dataclass
@@ -34,6 +36,7 @@ class VenueFetchResult:
     error_status: Optional[int] = None
     elapsed_ms: int = 0
     listed: int = 0
+    all_spot_quotes: list[PriceQuote] = field(default_factory=list)
 
 
 @dataclass
@@ -41,6 +44,7 @@ class FetchResult:
     quotes: list[PriceQuote]
     per_venue: list[VenueFetchResult]
     fetched_at: datetime
+    all_spot_quotes: list[PriceQuote] = field(default_factory=list)
 
     def errors(self) -> list[dict[str, Any]]:
         return [
@@ -165,17 +169,23 @@ class FetchStrategy:
 
         results.sort(key=lambda r: r.venue)
         quotes: list[PriceQuote] = []
+        all_spot: list[PriceQuote] = []
         for r in results:
             for q in r.quotes:
                 table.assign(q)
                 quotes.append(q)
-        return FetchResult(quotes=quotes, per_venue=results, fetched_at=utcnow())
+            all_spot.extend(r.all_spot_quotes or [])
+        return FetchResult(quotes=quotes, per_venue=results, fetched_at=utcnow(), all_spot_quotes=all_spot)
+
+    def _collect_all_spot(self, adapter, result: VenueFetchResult) -> None:
+        result.all_spot_quotes = collect_all_spot_quotes(adapter)
 
     def _fetch_one(self, adapter: Any, requested: list[VenueInstrument]) -> VenueFetchResult:
         t0 = time.time()
         venue = getattr(adapter, "name", "unknown")
         result = VenueFetchResult(venue=venue, requested=len(requested))
-        if not requested:
+        need_all_spot = venue in CEX_VENUES
+        if not requested and not need_all_spot:
             result.elapsed_ms = int((time.time() - t0) * 1000)
             return result
         to_fetch = requested
@@ -187,14 +197,18 @@ class FetchStrategy:
                 # On-chain adapters return [] on list; treat as "no universe filter".
                 universe = _retry(_list, self.retry_count)
                 self.cache.put(venue, universe or [])
+            remember_spot_universe(adapter, universe or [])
             result.listed = len(universe or [])
             kept, skipped = intersect_with_universe(requested, universe)
             result.skipped_not_listed = skipped
             # If the venue listed nothing (list failed soft or on-chain), still try fetch with requested.
             to_fetch = kept if (universe) else requested
-            if universe and not kept and skipped == len(requested):
+            if universe and not kept and skipped == len(requested) and not need_all_spot:
                 result.elapsed_ms = int((time.time() - t0) * 1000)
                 return result
+            # CEX with no mapped spots still fetches all-market tickers once for the stablecoin monitor.
+            if need_all_spot and not to_fetch:
+                to_fetch = []
 
             def _quotes():
                 return adapter.fetch_quotes(to_fetch)
@@ -233,6 +247,7 @@ class FetchStrategy:
                         result.error = (result.error or "") + f"; ccxt_fallback: {fb_err}"
                 except Exception as exc2:
                     result.error = (result.error or "") + f"; ccxt_fallback: {exc2}"
+        self._collect_all_spot(adapter, result)
         result.elapsed_ms = int((time.time() - t0) * 1000)
         return result
 

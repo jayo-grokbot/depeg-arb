@@ -1,4 +1,8 @@
-"""Official CoinGecko market data: temporary NON-TRADABLE fallback.
+"""Official CoinGecko market data, used for mapping identity.
+
+Scan and fetch do not use these quotes to fill missing venue prices.
+`update-mappings` still calls the official markets / exchange ticker
+and coins/list endpoints to match venue symbols to coin ids.
 
 Docs:
 - https://docs.coingecko.com/reference/simple-price
@@ -11,10 +15,6 @@ Docs:
 
 Default host: https://api.coingecko.com/api/v3
 Pro host:     https://pro-api.coingecko.com/api/v3  (when a pro key is set)
-
-All quotes are tradable=false, price_kind=aggregate, notes include
-source=coingecko. They fill holes when a venue is blocked or a field is
-missing; they are never treated as an executable book.
 """
 
 from __future__ import annotations
@@ -547,9 +547,8 @@ def quote_from_exchange_ticker(
     base = str(ticker.get("base") or base_native or "")
     target = str(ticker.get("target") or "USD")
     now = utcnow()
-    # Attribute the fill to the missing venue so it joins the same leave-one-out
-    # DEPEG group. Keep tradable=False and source=coingecko so reports can label
-    # it as a CoinGecko fill rather than a live book.
+    # Historical helper: builds a non-tradable quote tagged as a CoinGecko
+    # venue fill. Scan/fetch no longer inject these into comparison groups.
     return PriceQuote(
         venue=filling_for,
         venue_symbol=f"{base}/{target}" if base and target else str(ticker.get("coin_id") or ""),

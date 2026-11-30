@@ -7,7 +7,11 @@ from depeg_arb.mapping.history import (
     complete_window,
     merge_canonical_history,
     parse_binance_style_klines,
+    parse_hyperliquid_candles,
+    parse_kraken_futures_candles,
+    parse_lighter_candles,
     VenueDaySeries,
+    collect_mapped_instruments,
 )
 from depeg_arb.mapping.table import TokenTable
 from depeg_arb.mapping.updater import propose_updates, _canonical_id_for_gecko
@@ -213,3 +217,93 @@ def test_example_config_defaults_are_500k_and_30d():
     cfg = load_config(Path(__file__).resolve().parents[1] / "config.example.yaml")
     assert cfg.volume_floor_usd == 500_000
     assert cfg.volume_window_days == 30
+
+def test_parse_hyperliquid_candles_uses_base_times_close_not_trade_count():
+    # Official candleSnapshot fields: n = trade count, v = base volume, c = close.
+    row = {
+        "t": 1761868800000,  # 2025-10-31 00:00 UTC
+        "T": 1761955199999,
+        "s": "BTC",
+        "i": "1d",
+        "o": "100000",
+        "c": "110000",
+        "h": "111000",
+        "l": "99000",
+        "v": "10.5",
+        "n": 60810,
+    }
+    parsed = parse_hyperliquid_candles([row])
+    assert list(parsed) == [date(2025, 10, 31)]
+    assert parsed[date(2025, 10, 31)] == Decimal("10.5") * Decimal("110000")
+    assert parsed[date(2025, 10, 31)] != Decimal("60810")
+
+
+def test_parse_lighter_candles_prefers_quote_notional_not_index():
+    payload = {
+        "code": 200,
+        "r": "1d",
+        "c": [
+            {
+                "t": 1761868800000,
+                "o": 100000,
+                "h": 101000,
+                "l": 99000,
+                "c": 110000,
+                "v": 10.5,
+                "V": 1140000.25,
+                "i": 43015631347,
+            }
+        ],
+    }
+    parsed = parse_lighter_candles(payload)
+    assert parsed[date(2025, 10, 31)] == Decimal("1140000.25")
+    # If quote notional is absent, fall back to v * c — still not `i`.
+    row = dict(payload["c"][0])
+    row.pop("V")
+    parsed = parse_lighter_candles({"c": [row]})
+    assert parsed[date(2025, 10, 31)] == Decimal("10.5") * Decimal("110000")
+
+
+def test_parse_kraken_futures_candles_volume_times_close():
+    payload = {
+        "candles": [
+            {
+                "time": 1761868800000,
+                "open": "59948",
+                "high": "60577",
+                "low": "59571",
+                "close": "60257",
+                "volume": "1225.52260000000",
+            }
+        ],
+        "more_candles": False,
+    }
+    parsed = parse_kraken_futures_candles(payload)
+    assert parsed[date(2025, 10, 31)] == Decimal("1225.52260000000") * Decimal("60257")
+
+
+def test_collect_mapped_instruments_skips_onchain_venues():
+    table = TokenTable()
+    table.canonical["asset:btc"] = CanonicalInstrument(
+        canonical_id="asset:btc", display_name="Bitcoin", kind="crypto_asset",
+        status=TokenStatus.ACTIVE, aliases=["BTC"],
+    )
+    table.mappings["binance|BTCUSDT|spot"] = MappingRecord(
+        venue="binance", venue_symbol="BTCUSDT", market_type=MarketType.SPOT,
+        canonical_id="asset:btc", confidence=MappingConfidence.CANONICAL,
+        status=MappingStatus.ACTIVE, quote="USDT",
+    )
+    for venue, symbol in (
+        ("uniswap", "BTC/USDT@ethereum"),
+        ("raydium", "BTC/USDC@solana"),
+        ("curve", "BTC/USDT@ethereum"),
+        ("pancakeswap", "AMZNB/USDT@bsc"),
+    ):
+        table.mappings[f"{venue}|{symbol}|spot"] = MappingRecord(
+            venue=venue, venue_symbol=symbol, market_type=MarketType.SPOT,
+            canonical_id="asset:btc", confidence=MappingConfidence.CANONICAL,
+            status=MappingStatus.ACTIVE, quote="USDT",
+        )
+    recs = collect_mapped_instruments(table, ["USDT", "USDC", "USD"])
+    assert [r.venue for r in recs] == ["binance"]
+

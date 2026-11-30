@@ -6,7 +6,7 @@ import time
 from typing import Any, Callable, Iterable, Optional, TypeVar
 
 from .http_util import GeoRestrictedError, HttpError
-from .logutil import echo, redact
+from .logutil import echo, redact, scan_logs_quiet
 
 T = TypeVar("T")
 
@@ -58,13 +58,14 @@ def retry_call(
             if not ok or i >= tries:
                 raise
             status = getattr(exc, "status", None)
-            echo(
-                redact(
-                    f"retry {i}/{tries - 1} after failure for {label}"
-                    f" status={status} error={type(exc).__name__}: {exc}; sleeping {sleep_s:.1f}s"
-                ),
-                flush=True,
-            )
+            if not scan_logs_quiet():
+                echo(
+                    redact(
+                        f"retry {i}/{tries - 1} after failure for {label}"
+                        f" status={status} error={type(exc).__name__}: {exc}; sleeping {sleep_s:.1f}s"
+                    ),
+                    flush=True,
+                )
             time.sleep(sleep_s)
             sleep_s = min(max_sleep, sleep_s * backoff)
     assert last is not None

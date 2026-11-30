@@ -1,4 +1,4 @@
-"""On-chain AMM adapters: Uniswap (via official DexScreener index) and Raydium.
+"""On-chain AMM adapters: Uniswap, Raydium, Curve, and PancakeSwap.
 
 Uniswap
 -------
@@ -13,6 +13,8 @@ pool, but pool selection is ours — tagged
 Endpoints:
 - GET https://api.dexscreener.com/tokens/v1/{chainId}/{tokenAddresses}
   (up to 30 addresses per call)
+- GET https://api.dexscreener.com/token-pairs/v1/{chainId}/{tokenAddress}
+  (all pools of one token on one chain)
 - GET https://api.dexscreener.com/latest/dex/pairs/{chainId}/{pairId}
 
 Raydium
@@ -24,6 +26,25 @@ pairs filtered to dexId=raydium (same official index) and attach 24h
 volume + liquidity from the deepest Raydium pool. If DexScreener is down,
 the Raydium mint price still stands (volume may be missing).
 
+PancakeSwap
+-----------
+Same official DexScreener token index as Uniswap
+(GET https://api.dexscreener.com/tokens/v1/{chainId}/{tokenAddresses}),
+filtered to PancakeSwap dexIds (pancakeswap, pancakeswapv2, pancakeswapv3,
+and prefix matches). BSC is the default chain; other official chains in
+the index are accepted when the instrument specifies them.
+
+Curve
+-----
+Official token USD price, documented at
+https://docs.curve.finance/protocol/api/curve-prices
+(OpenAPI: https://prices.curve.finance/feeds-docs/openapi.json):
+- GET https://prices.curve.finance/v1/usd_price/{chain}/{address}
+  body: ``{data: {address, usd_price, last_updated}}``.
+Volume / liquidity come from DexScreener pairs filtered to Curve dexIds
+(same official index). If the Curve prices API is unavailable, the
+DexScreener USD price of the deepest Curve pool is the fallback.
+
 Mainstream-only: adapters do not decide meme policy. They just price the
 instruments they are given (the mapping table already excludes memes).
 """
@@ -32,7 +53,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Optional
 
-from ..config import DEXSCREENER_OFFICIAL_BASES, VenueConfig
+from ..config import CURVE_OFFICIAL_BASES, DEXSCREENER_OFFICIAL_BASES, VenueConfig
 from ..http_util import HttpError
 from ..models import MarketType, PriceKind, PriceQuote, VenueInstrument, normalize_address, normalize_chain, utcnow
 from .common import RestClient, dec, quote_from_parts
@@ -40,6 +61,8 @@ from .common import RestClient, dec, quote_from_parts
 
 UNISWAP_DEX_IDS = {"uniswap", "uniswapv2", "uniswapv3", "uniswapv4"}
 RAYDIUM_DEX_IDS = {"raydium", "raydium-clmm", "raydium-cp", "raydium-amm", "raydium-cpmm"}
+PANCAKESWAP_DEX_IDS = {"pancakeswap", "pancakeswapv2", "pancakeswapv3", "pancake", "pancake-v2", "pancake-v3"}
+CURVE_DEX_IDS = {"curve", "curve-dex", "curve-finance"}
 
 
 def _pairs_from_payload(data: Any) -> list[dict[str, Any]]:
@@ -81,6 +104,27 @@ def pick_deepest(pairs: list[dict[str, Any]], dex_ids: set[str] | None = None) -
     if not filtered:
         return None
     return max(filtered, key=_liq)
+
+
+
+def select_instrument_pool(
+    pairs: list[dict[str, Any]],
+    inst: VenueInstrument,
+    *,
+    dex_ids: set[str] | None,
+) -> Optional[dict[str, Any]]:
+    """Use the mapping's configured pool when present.
+
+    Do not silently substitute the deepest pool of another quote (for
+    example a USDC row must not be priced from a deeper USDT pool).
+    """
+    if inst.pair_address:
+        want = inst.pair_address.lower()
+        for p in pairs:
+            if str(p.get("pairAddress") or "").lower() == want:
+                return p
+        return None
+    return pick_deepest(pairs, dex_ids)
 
 
 def _chunks(items: list[str], n: int) -> Iterable[list[str]]:
@@ -133,7 +177,7 @@ def quote_from_dex_pair(
         venue_symbol=inst.venue_symbol or f"{base.get('symbol')}/{quote.get('symbol')}",
         market_type=MarketType.SPOT,
         base_native=inst.base_native or str(base.get("symbol") or ""),
-        quote_native="USD",
+        quote_native=inst.quote_native or "USD",
         price=price_usd,
         price_kind=PriceKind.LAST,
         fetched_at=now,
@@ -167,6 +211,13 @@ class DexScreenerIndex:
             all_pairs.extend(_pairs_from_payload(res.data))
             endpoint = res.endpoint_used
         return all_pairs, endpoint
+
+    def token_pairs(self, chain: str, address: str) -> tuple[list[dict[str, Any]], str]:
+        """Official all-pools index: GET /token-pairs/v1/{chainId}/{tokenAddress}."""
+        chain = normalize_chain(chain)
+        path = f"/token-pairs/v1/{chain}/{address}"
+        res = self.client.get(self.bases, path)
+        return _pairs_from_payload(res.data), res.endpoint_used
 
 
 class UniswapAdapter:
@@ -215,21 +266,18 @@ class UniswapAdapter:
             used = set()
             for inst in group:
                 addr = normalize_address(chain, inst.contract or "")
-                if addr in used:
+                inst_key = (addr, (inst.pair_address or "").lower(), inst.venue_symbol)
+                if inst_key in used:
                     continue
-                chosen = None
-                notes = ["pool_selection=highest_liquidity", "source=dexscreener", "dex_filter=uniswap"]
-                if inst.pair_address:
-                    for p in by_token.get(addr, []):
-                        if str(p.get("pairAddress") or "").lower() == inst.pair_address.lower():
-                            chosen = p
-                            notes = ["source=dexscreener", "pair_address=configured"]
-                            break
-                if chosen is None:
-                    chosen = pick_deepest(by_token.get(addr, []), UNISWAP_DEX_IDS)
+                chosen = select_instrument_pool(by_token.get(addr, []), inst, dex_ids=UNISWAP_DEX_IDS)
+                notes = (
+                    ["source=dexscreener", "pair_address=configured"]
+                    if inst.pair_address
+                    else ["pool_selection=highest_liquidity", "source=dexscreener", "dex_filter=uniswap"]
+                )
                 if chosen is None:
                     continue
-                used.add(addr)
+                used.add(inst_key)
                 out.append(quote_from_dex_pair(chosen, venue=self.name, inst=inst, notes=notes, endpoint_used=endpoint))
         return out
 
@@ -294,10 +342,11 @@ class RaydiumAdapter:
         used = set()
         for inst in wanted:
             mint = inst.contract or ""
-            if mint in used:
+            inst_key = (mint, (inst.pair_address or "").lower(), inst.venue_symbol)
+            if inst_key in used:
                 continue
-            used.add(mint)
-            chosen = pick_deepest(by_token.get(mint, []), RAYDIUM_DEX_IDS)
+            used.add(inst_key)
+            chosen = select_instrument_pool(by_token.get(mint, []), inst, dex_ids=RAYDIUM_DEX_IDS)
             official_px = dec(prices.get(mint))
             if official_px is not None:
                 vol = liq = None
@@ -344,3 +393,197 @@ class RaydiumAdapter:
                     )
                 )
         return out
+
+def parse_curve_usd_price(data: Any) -> Any:
+    """Extract usd_price from official prices.curve.finance LastPrice wrapper."""
+    if isinstance(data, dict):
+        payload = data.get("data") if "data" in data else data
+        if isinstance(payload, dict) and "usd_price" in payload:
+            return dec(payload.get("usd_price"))
+    return None
+
+
+class PancakeSwapAdapter:
+    name = "pancakeswap"
+    docs_url = "https://docs.dexscreener.com/api/reference"
+
+    def __init__(self, cfg: VenueConfig, session=None):
+        self.cfg = cfg
+        self.client = RestClient(cfg, session=session)
+        self.bases = list(cfg.base_urls) or list(DEXSCREENER_OFFICIAL_BASES)
+        self.index = DexScreenerIndex(self.client, self.bases)
+        self.last_errors: list[dict] = []
+
+    def list_instruments(self) -> list[VenueInstrument]:
+        return []
+
+    def fetch_quotes(self, instruments: list[VenueInstrument] | None = None) -> list[PriceQuote]:
+        wanted = [i for i in (instruments or []) if i.contract]
+        self.last_errors = []
+        if not wanted:
+            return []
+        by_chain: dict[str, list[VenueInstrument]] = {}
+        for inst in wanted:
+            by_chain.setdefault(normalize_chain(inst.chain or "bsc"), []).append(inst)
+        out: list[PriceQuote] = []
+        for chain, group in by_chain.items():
+            addrs = []
+            seen = set()
+            for inst in group:
+                addr = normalize_address(chain, inst.contract or "")
+                if addr and addr not in seen:
+                    addrs.append(addr)
+                    seen.add(addr)
+            try:
+                pairs, endpoint = self.index.tokens(chain, addrs)
+            except HttpError as exc:
+                self.last_errors.append({"market": "spot", "chain": chain, "error": str(exc), "status": getattr(exc, "status", None)})
+                continue
+            by_token: dict[str, list[dict[str, Any]]] = {}
+            for p in pairs:
+                for side in ("baseToken", "quoteToken"):
+                    tok = (p.get(side) or {}).get("address")
+                    if tok:
+                        by_token.setdefault(normalize_address(chain, tok), []).append(p)
+            used = set()
+            for inst in group:
+                addr = normalize_address(chain, inst.contract or "")
+                inst_key = (addr, (inst.pair_address or "").lower(), inst.venue_symbol)
+                if inst_key in used:
+                    continue
+                chosen = select_instrument_pool(by_token.get(addr, []), inst, dex_ids=PANCAKESWAP_DEX_IDS)
+                notes = (
+                    ["source=dexscreener", "pair_address=configured"]
+                    if inst.pair_address
+                    else ["pool_selection=highest_liquidity", "source=dexscreener", "dex_filter=pancakeswap"]
+                )
+                if chosen is None:
+                    continue
+                used.add(inst_key)
+                out.append(quote_from_dex_pair(chosen, venue=self.name, inst=inst, notes=notes, endpoint_used=endpoint))
+        return out
+
+
+class CurveAdapter:
+    name = "curve"
+    docs_url = "https://docs.curve.finance/protocol/api/curve-prices"
+
+    def __init__(self, cfg: VenueConfig, session=None, dexscreener_bases: list[str] | None = None):
+        self.cfg = cfg
+        self.client = RestClient(cfg, session=session)
+        self.bases = list(cfg.base_urls) or list(CURVE_OFFICIAL_BASES)
+        self.ds_bases = list(dexscreener_bases or DEXSCREENER_OFFICIAL_BASES)
+        self.index = DexScreenerIndex(self.client, self.ds_bases)
+        self.last_errors: list[dict] = []
+
+    def list_instruments(self) -> list[VenueInstrument]:
+        return []
+
+    def _official_usd_price(self, chain: str, address: str) -> tuple[Any, Optional[str]]:
+        path = f"/v1/usd_price/{chain}/{address}"
+        res = self.client.get(self.bases, path)
+        return parse_curve_usd_price(res.data), res.endpoint_used
+
+    def fetch_quotes(self, instruments: list[VenueInstrument] | None = None) -> list[PriceQuote]:
+        wanted = [i for i in (instruments or []) if i.contract]
+        self.last_errors = []
+        if not wanted:
+            return []
+        by_chain: dict[str, list[VenueInstrument]] = {}
+        for inst in wanted:
+            by_chain.setdefault(normalize_chain(inst.chain or "ethereum"), []).append(inst)
+        out: list[PriceQuote] = []
+        for chain, group in by_chain.items():
+            addrs = []
+            seen = set()
+            for inst in group:
+                addr = normalize_address(chain, inst.contract or "")
+                if addr and addr not in seen:
+                    addrs.append(addr)
+                    seen.add(addr)
+            official: dict[str, Any] = {}
+            official_endpoint: Optional[str] = None
+            for addr in addrs:
+                try:
+                    px, endpoint = self._official_usd_price(chain, addr)
+                    official_endpoint = endpoint or official_endpoint
+                    if px is not None:
+                        official[addr] = px
+                except HttpError as exc:
+                    self.last_errors.append(
+                        {
+                            "market": "spot",
+                            "chain": chain,
+                            "contract": addr,
+                            "source": "curve_usd_price",
+                            "error": str(exc),
+                            "status": getattr(exc, "status", None),
+                        }
+                    )
+            ds_pairs: list[dict[str, Any]] = []
+            ds_endpoint = None
+            try:
+                ds_pairs, ds_endpoint = self.index.tokens(chain, addrs)
+            except HttpError as exc:
+                self.last_errors.append({"market": "spot", "chain": chain, "source": "dexscreener", "error": str(exc), "status": getattr(exc, "status", None)})
+            by_token: dict[str, list[dict[str, Any]]] = {}
+            for p in ds_pairs:
+                for side in ("baseToken", "quoteToken"):
+                    tok = (p.get(side) or {}).get("address")
+                    if tok:
+                        by_token.setdefault(normalize_address(chain, tok), []).append(p)
+            used = set()
+            for inst in group:
+                addr = normalize_address(chain, inst.contract or "")
+                inst_key = (addr, (inst.pair_address or "").lower(), inst.venue_symbol)
+                if inst_key in used:
+                    continue
+                used.add(inst_key)
+                chosen = select_instrument_pool(by_token.get(addr, []), inst, dex_ids=CURVE_DEX_IDS)
+                official_px = official.get(addr)
+                if official_px is not None:
+                    vol = liq = None
+                    pair_address = inst.pair_address
+                    dex_id = "curve"
+                    if chosen:
+                        vol = dec((chosen.get("volume") or {}).get("h24")) if isinstance(chosen.get("volume"), dict) else None
+                        liq = dec((chosen.get("liquidity") or {}).get("usd")) if isinstance(chosen.get("liquidity"), dict) else None
+                        pair_address = str(chosen.get("pairAddress") or pair_address or "") or None
+                        dex_id = str(chosen.get("dexId") or "curve")
+                    now = utcnow()
+                    out.append(
+                        PriceQuote(
+                            venue=self.name,
+                            venue_symbol=inst.venue_symbol,
+                            market_type=MarketType.SPOT,
+                            base_native=inst.base_native,
+                            quote_native="USD",
+                            price=official_px,
+                            price_kind=PriceKind.LAST,
+                            fetched_at=now,
+                            quoted_at=now,
+                            last=official_px,
+                            volume_24h_quote=vol,
+                            liquidity_usd=liq,
+                            tradable=True,
+                            chain=chain,
+                            contract=addr,
+                            pair_address=pair_address,
+                            dex_id=dex_id,
+                            endpoint_used=official_endpoint,
+                            notes=["source=curve_usd_price"] + (["volume_from=dexscreener_curve_pool"] if vol is not None else []),
+                            raw={"address": addr, "usd_price": str(official_px)},
+                        )
+                    )
+                elif chosen:
+                    out.append(
+                        quote_from_dex_pair(
+                            chosen,
+                            venue=self.name,
+                            inst=inst,
+                            notes=["source=dexscreener_fallback", "dex_filter=curve", "pool_selection=highest_liquidity"],
+                            endpoint_used=ds_endpoint,
+                        )
+                    )
+        return out
+

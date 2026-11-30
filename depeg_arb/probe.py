@@ -166,110 +166,6 @@ def _summarize(venue: str, market: str, attempts: list[dict[str, Any]], *, docs:
 
 
 
-def _append_coingecko_probe_fills(rows: list[dict[str, Any]], *, timeout: float, proxy: Optional[str]) -> dict[str, Any]:
-    """For venue probe rows that failed, attach a CoinGecko temporary substitute.
-
-    Does not flip the original row to ok=true (that would hide the block).
-    Extra rows are labelled source=coingecko and tradable=false.
-    """
-    from .adapters.coingecko import (
-        CG_EXCHANGE_IDS,
-        CoinGeckoAdapter,
-        coingecko_base_url,
-        pick_exchange_ticker,
-    )
-    from .config import VenueConfig
-
-    failed = [r for r in rows if not r.get("ok")]
-    meta: dict[str, Any] = {
-        "temporary": True,
-        "docs_url": "https://docs.coingecko.com/reference/coins-markets",
-        "used": False,
-        "note": "all_venues_ok",
-        "fills": [],
-        "errors": [],
-    }
-    if not failed:
-        return meta
-    try:
-        vcfg = VenueConfig(
-            name="coingecko",
-            enabled=True,
-            base_urls=[coingecko_base_url()],
-            https_proxy=proxy,
-            timeout_seconds=timeout,
-        )
-        gecko = CoinGeckoAdapter(vcfg, base_url=vcfg.base_urls[0], min_interval=1.2)
-        markets = gecko.fetch_markets(["bitcoin"])
-        btc = markets.get("bitcoin") or {}
-        market_px = btc.get("current_price")
-        market_vol = btc.get("total_volume")
-        for r in failed:
-            venue = r.get("venue") or ""
-            market = r.get("market") or "spot"
-            ex_id = CG_EXCHANGE_IDS.get((venue, market))
-            sample = None
-            endpoint = btc.get("_endpoint") or (vcfg.base_urls[0] + "/coins/markets")
-            if ex_id:
-                tickers = gecko.fetch_exchange_tickers(ex_id, ["bitcoin"])
-                picked = pick_exchange_ticker(tickers, "bitcoin", market)
-                if picked:
-                    last = (picked.get("converted_last") or {}).get("usd") or picked.get("last")
-                    vol = (picked.get("converted_volume") or {}).get("usd")
-                    sample = {
-                        "symbol": f"{picked.get('base')}/{picked.get('target')}",
-                        "price": last,
-                        "volume_24h_usd": vol,
-                        "source": "coingecko",
-                        "tradable": False,
-                        "filling_for": venue,
-                        "cg_exchange": ex_id,
-                    }
-                    endpoint = picked.get("_endpoint") or f"{vcfg.base_urls[0]}/exchanges/{ex_id}/tickers"
-            if sample is None and market_px is not None:
-                sample = {
-                    "symbol": "bitcoin",
-                    "price": market_px,
-                    "volume_24h_usd": market_vol,
-                    "source": "coingecko",
-                    "tradable": False,
-                    "filling_for": venue,
-                    "field": "coins/markets",
-                }
-            r["coingecko_substitute"] = sample
-            fill = {
-                "venue": f"coingecko:{venue}",
-                "market": market,
-                "ok": bool(sample and sample.get("price") is not None),
-                "status": 200 if sample and sample.get("price") is not None else None,
-                "endpoint": endpoint,
-                "docs_url": "https://docs.coingecko.com/reference/exchanges-id-tickers" if ex_id else "https://docs.coingecko.com/reference/coins-markets",
-                "bypass": "temporary_coingecko_fallback",
-                "geo_block": False,
-                "sample": sample,
-                "error": None if sample and sample.get("price") is not None else "coingecko_no_ticker_or_markets",
-                "attempts": [],
-                "source": "coingecko",
-                "tradable": False,
-                "temporary_fallback": True,
-                "filling_for": venue,
-            }
-            rows.append(fill)
-            meta["fills"].append({"filling_for": venue, "market": market, "ok": fill["ok"], "cg_exchange": ex_id})
-        meta["used"] = any(f["ok"] for f in meta["fills"])
-        meta["note"] = "temporary_fallback_for_failed_venues"
-        if gecko.last_errors:
-            # Never include request headers or keys.
-            meta["errors"] = [
-                {"exchange": e.get("exchange"), "status": e.get("status"), "market": e.get("market")}
-                for e in gecko.last_errors
-            ]
-    except Exception as exc:
-        meta["note"] = "coingecko_fallback_failed"
-        meta["errors"] = [{"error": type(exc).__name__}]
-    return meta
-
-
 def run_probe(*, timeout: float = 20.0, https_proxy: Optional[str] = None, tz_name: str = DEFAULT_TZ) -> dict[str, Any]:
     proxy = https_proxy or env_proxy()
     rows: list[dict[str, Any]] = []
@@ -460,11 +356,9 @@ def run_probe(*, timeout: float = 20.0, https_proxy: Optional[str] = None, tz_na
     rows.append(row)
 
     now = datetime.now(ZoneInfo(tz_name))
-    cg_meta = _append_coingecko_probe_fills(rows, timeout=timeout, proxy=proxy)
     return {
         "probed_at": now.isoformat(),
         "timezone": tz_name,
         "https_proxy_configured": bool(proxy),
-        "coingecko_fallback": cg_meta,
         "results": rows,
     }

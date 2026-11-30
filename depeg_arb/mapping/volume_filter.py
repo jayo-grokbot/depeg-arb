@@ -9,9 +9,11 @@ Rule (configurable, default USD 500,000 over 30 complete UTC days):
 
 How a pair is judged
 --------------------
-- Official 1-day klines (or the same per-pool 30d history for on-chain
-  venues, applied later by the on-chain subset) supply each pair's daily
-  USD volume. Stable quotes (USDT/USDC/USD/...) are treated as 1 USD.
+- Official 1-day klines supply each CEX/perp pair's daily USD volume.
+  On-chain venues are judged later by the on-chain subset (and the stock
+  product-line module) using an independent 10-complete-UTC-day per-pool
+  average, not this 30-day CEX/perp floor. Stable quotes
+  (USDT/USDC/USD/...) are treated as 1 USD.
 - Missing days are omitted from the average, not zeroed. A blocked or
   empty history does not qualify the pair (and is not treated as 0).
 - Dated futures are never admitted (is_table_market_type).
@@ -30,9 +32,12 @@ Status changes are written back to the same local token table:
 - Tokens that recover (at least one pair above the floor) are set back
   to `active`. `volume_30d_avg_usd` stores the best admitted pair's average.
 - Meme-flagged tokens are never auto-activated, regardless of volume.
-- On-chain (Uniswap / Raydium) mappings are left for the on-chain subset
-  pass, which applies the same per-pool 30d floor and only to tokens that
-  already have at least one qualifying CEX/perp pair.
+- On-chain (Uniswap / Raydium / Curve / PancakeSwap) mappings are left
+  for the on-chain subset pass, which applies an independent 10-complete-
+  UTC-day per-pool floor (default strictly greater than $50,000; the
+  stock product-line uses its own 10d floor, default strictly greater
+  than $10,000) and only to tokens that already have at least one
+  qualifying CEX/perp pair.
 """
 
 from __future__ import annotations
@@ -54,7 +59,8 @@ from ..models import (
 from .table import TokenTable
 
 # On-chain pairs are judged later, per pool, and only for CEX/perp-admitted tokens.
-ONCHAIN_VENUES = {"uniswap", "raydium"}
+# Keep this in sync with onchain_subset.ONCHAIN_VENUES (all four venues).
+ONCHAIN_VENUES = {"uniswap", "raydium", "curve", "pancakeswap"}
 
 
 @dataclass

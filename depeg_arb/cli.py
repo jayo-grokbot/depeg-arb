@@ -14,7 +14,7 @@ from .config import ALL_VENUES, DEFAULT_TZ, load_config
 from .models import jsonable
 from .pipeline import fetch_once, load_app, make_strategy, run_scan, run_update_mappings, save_json
 from .probe import run_probe
-from .logutil import echo, log_event, setup_from_config, setup_logging
+from .logutil import echo, log_event, quiet_scan_logs, setup_from_config, setup_logging
 from .scan.alerts import print_report
 
 
@@ -70,8 +70,44 @@ def cmd_fetch(args) -> int:
 
 
 def cmd_update(args) -> int:
+    from .mapping.build_cache import MappingCacheMiss, bind_table_output, open_mapping_cache
+    from .logutil import redact
+
     cfg, table = load_app(args.config)
-    summary = run_update_mappings(cfg, table, dry_run=bool(args.dry_run), apply_volume=not args.skip_volume)
+    from_cache = bool(getattr(args, "from_cache", False))
+    write_cache = not bool(getattr(args, "no_cache_write", False))
+    fetch_cache = open_mapping_cache(
+        cfg,
+        from_cache=from_cache,
+        cache_dir=getattr(args, "cache_dir", None),
+        snapshot=getattr(args, "cache_snapshot", None),
+        write_cache=write_cache,
+    )
+    if fetch_cache is not None:
+        echo(f"update-mappings cache mode={fetch_cache.mode} snapshot={fetch_cache.snapshot_dir}", flush=True)
+
+    staging = getattr(args, "staging_dir", None)
+    staging_path = Path(staging) if staging else None
+    refresh_seeds = True
+    if staging_path is None and from_cache and not bool(args.dry_run):
+        staging_path = fetch_cache.snapshot_dir / "tables"
+    if staging_path is not None and not bool(args.dry_run):
+        cfg = bind_table_output(cfg, staging_path)
+        refresh_seeds = False
+        echo(f"writing tables to staging {staging_path} (live data/ and fixtures seeds not overwritten)", flush=True)
+
+    try:
+        summary = run_update_mappings(
+            cfg,
+            table,
+            dry_run=bool(args.dry_run),
+            apply_volume=not args.skip_volume,
+            refresh_seeds=refresh_seeds,
+            fetch_cache=fetch_cache,
+        )
+    except MappingCacheMiss as exc:
+        echo(redact(str(exc)), flush=True)
+        return 2
     dest = Path(args.output) if args.output else cfg.output_dir / "last_update_mappings.json"
     save_json(dest, summary)
     prop = summary.get("proposal") or {}
@@ -81,6 +117,7 @@ def cmd_update(args) -> int:
         f"delisted={prop.get('delisted')} renames={prop.get('renames')} "
         f"review={prop.get('review')} unchanged={prop.get('unchanged')} "
         f"ignored_unmapped={prop.get('ignored_unmapped')} "
+        f"review_dropped_volume={prop.get('review_dropped_volume')} "
         f"name_and_price_proximity={prop.get('name_and_price_proximity')}"
     )
     counts = summary.get("counts") or {}
@@ -123,29 +160,26 @@ def cmd_scan(args) -> int:
     loop = bool(args.loop)
 
     def once() -> int:
-        result, report = run_scan(cfg, table, strategy)
+        with quiet_scan_logs():
+            result, report = run_scan(cfg, table, strategy)
         print_report(report)
         dest = cfg.output_dir / f"scan_{_now_label(cfg.timezone)}.json"
         save_json(dest, report.to_dict())
         save_json(cfg.output_dir / "last_scan.json", report.to_dict())
-        echo(f"  scan json -> {dest}")
         return 0
 
     if not loop:
         return once()
-    echo(f"loop every {interval}s  (timezone {cfg.timezone}). Ctrl-C to stop.")
     while True:
         try:
             once()
         except KeyboardInterrupt:
-            echo("stopped.")
             return 0
         except Exception as exc:
             echo(f"scan error: {exc}")
         try:
             time.sleep(interval)
         except KeyboardInterrupt:
-            echo("stopped.")
             return 0
 
 
@@ -167,11 +201,46 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--output", default=None)
     f.set_defaults(func=cmd_fetch)
 
-    u = sub.add_parser("update-mappings", help="对照各所上架清单更新本地映射表 / 审核队列，并按成交额筛选")
+    u = sub.add_parser(
+        "update-mappings",
+        help="对照各所上架清单更新本地映射表 / 审核队列，并按成交额筛选",
+        description=(
+            "对照各所官方上架清单更新本地映射表。默认仍从网络拉取，并同时把建表所需的全部远程数据"
+            "写入 cache_dir/<时间戳>/（listings、identity、quotes、30d history、on-chain pools/OHLCV）。"
+            "使用 --from-cache 可完全离线重建；缺缓存对象会直接失败，不会半路再去拉网。"
+            "--from-cache 且非 dry-run 时，表写入 --staging-dir（默认 snapshot/tables），"
+            "不会覆盖 data/tokens.csv、mappings.csv、contracts.csv、table.json、review_queue.json。"
+        ),
+    )
     add_config(u)
     u.add_argument("--dry-run", action="store_true")
-    u.add_argument("--skip-volume", action="store_true", help="只做上架/下架/改名，不刷新成交额与准入状态")
+    u.add_argument("--skip-volume", action="store_true", help="只做上架/下架，不刷新成交额与准入状态")
     u.add_argument("--output", default=None)
+    u.add_argument(
+        "--from-cache",
+        action="store_true",
+        help="只从本地 fetch 缓存建表，不访问网络；缺对象则失败（无半拉混合模式）",
+    )
+    u.add_argument(
+        "--cache-dir",
+        default=None,
+        help="缓存根目录（默认 mapping.cache_dir 或 cache/update-mappings）",
+    )
+    u.add_argument(
+        "--cache-snapshot",
+        default=None,
+        help="快照名。--from-cache 时默认 latest；在线拉取写入时默认当前 Asia/Hong_Kong 时间戳",
+    )
+    u.add_argument(
+        "--no-cache-write",
+        action="store_true",
+        help="在线拉取时不要写入/更新缓存快照",
+    )
+    u.add_argument(
+        "--staging-dir",
+        default=None,
+        help="将 tokens/mappings/contracts/review 写到此目录。--from-cache 非 dry-run 时默认 <snapshot>/tables",
+    )
     u.set_defaults(func=cmd_update)
 
     s = sub.add_parser("scan", help="拉价并比较偏离（默认一次；--loop 每 15 分钟）")
@@ -204,12 +273,15 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging()
     args = build_parser().parse_args(argv)
     cmd = getattr(args, "cmd", None) or "?"
-    log_event(f"start command={cmd}")
+    if cmd != "scan":
+        log_event(f"start command={cmd}")
     try:
         rc = int(args.func(args) or 0)
     except Exception:
         get_logger().exception("command failed")
-        log_event(f"stop command={cmd} failed")
+        if cmd != "scan":
+            log_event(f"stop command={cmd} failed")
         raise
-    log_event(f"stop command={cmd} rc={rc}")
+    if cmd != "scan":
+        log_event(f"stop command={cmd} rc={rc}")
     return rc

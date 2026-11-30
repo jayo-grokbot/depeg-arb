@@ -12,10 +12,17 @@ Public endpoints (security type NONE):
 - GET /api/v3/exchangeInfo, /api/v3/ticker/price, /api/v3/ticker/bookTicker, /api/v3/ticker/24hr
 - GET /fapi/v1/exchangeInfo, /fapi/v1/ticker/price, /fapi/v1/ticker/bookTicker, /fapi/v1/ticker/24hr
 - GET /fapi/v1/premiumIndex
+
+USD-M ``contractType=PERPETUAL`` and ``TRADIFI_PERPETUAL`` (TradFi perps:
+equities, HK equities, commodities such as XAU/XAG, some FX / premarket)
+are listed as ``market_type=swap``. Dated futures (``CURRENT_QUARTER``,
+``NEXT_QUARTER``, and other delivery contracts) stay ``future`` and are
+excluded from mapping when futures are not wanted.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Optional
 
 from ..config import VenueConfig
@@ -23,6 +30,17 @@ from ..http_util import GeoRestrictedError, HttpError
 from ..models import MarketType, PriceQuote, VenueInstrument
 from .base import compact_symbol, index_instruments
 from .common import RestClient, dec, ms, quote_from_parts
+from .spot_tickers import remember_spot_universe, spot_universe, stash_and_filter_spot_quotes
+
+
+
+# Official USD-M perpetual contract types. TRADIFI_PERPETUAL is a perp, not a dated future.
+USD_M_PERPETUAL_CONTRACT_TYPES = frozenset({"PERPETUAL", "TRADIFI_PERPETUAL"})
+
+
+def is_usd_m_perpetual(contract_type: str | None) -> bool:
+    """True for regular and TradFi USD-M perpetuals; false for dated delivery contracts."""
+    return str(contract_type or "") in USD_M_PERPETUAL_CONTRACT_TYPES
 
 
 def _as_rows(data: Any) -> list[dict[str, Any]]:
@@ -43,7 +61,11 @@ class BinanceAdapter:
 
     def __init__(self, cfg: VenueConfig, session=None):
         self.cfg = cfg
-        self.client = RestClient(cfg, session=session)
+        # Spot keeps existing official hosts/paths and must not use a venue proxy.
+        self.spot_client = RestClient(replace(cfg, https_proxy=None), session=session)
+        fut_proxy = getattr(cfg, "futures_https_proxy", None)
+        self.fut_client = RestClient(replace(cfg, https_proxy=fut_proxy), session=session)
+        self.client = self.spot_client
         self.spot_bases = list(cfg.base_urls)
         self.fut_bases = list(cfg.futures_base_urls)
         self.market_types = set(cfg.market_types)
@@ -53,7 +75,9 @@ class BinanceAdapter:
         self.last_errors = []
         out: list[VenueInstrument] = []
         if "spot" in self.market_types:
-            out.extend(self._list_spot())
+            spots = self._list_spot()
+            remember_spot_universe(self, spots)
+            out.extend(spots)
         if "swap" in self.market_types or "future" in self.market_types:
             try:
                 out.extend(self._list_usd_m())
@@ -67,7 +91,7 @@ class BinanceAdapter:
         derivs = [i for i in wanted if i.market_type in {MarketType.SWAP, MarketType.FUTURE}]
         out: list[PriceQuote] = []
         self.last_errors = []
-        if spots:
+        if spots or "spot" in self.market_types:
             out.extend(self._fetch_spot(spots))
         if derivs:
             try:
@@ -102,7 +126,7 @@ class BinanceAdapter:
         return items
 
     def _list_usd_m(self) -> list[VenueInstrument]:
-        res = self.client.get(self.fut_bases, "/fapi/v1/exchangeInfo")
+        res = self.fut_client.get(self.fut_bases, "/fapi/v1/exchangeInfo")
         items = []
         want_swap = "swap" in self.market_types
         want_fut = "future" in self.market_types
@@ -110,7 +134,7 @@ class BinanceAdapter:
             if s.get("status") and s.get("status") != "TRADING":
                 continue
             contract_type = str(s.get("contractType") or "")
-            is_perp = contract_type == "PERPETUAL"
+            is_perp = is_usd_m_perpetual(contract_type)
             if is_perp and not want_swap:
                 continue
             if (not is_perp) and not want_fut:
@@ -147,7 +171,7 @@ class BinanceAdapter:
         avail = {s.upper(): s for s in prices}
         out: list[PriceQuote] = []
         seen = set()
-        for inst in wanted:
+        for inst in spot_universe(self, wanted):
             native = None
             for alias in (inst.venue_instrument_id, compact_symbol(inst.venue_symbol), inst.venue_symbol):
                 if alias and alias.upper() in avail:
@@ -174,13 +198,13 @@ class BinanceAdapter:
                     raw={"symbol": native},
                 )
             )
-        return out
+        return stash_and_filter_spot_quotes(self, out, wanted)
 
     def _fetch_usd_m(self, wanted: list[VenueInstrument]) -> list[PriceQuote]:
-        price_res = self.client.get(self.fut_bases, "/fapi/v1/ticker/price")
-        book_res = self.client.get(self.fut_bases, "/fapi/v1/ticker/bookTicker")
-        vol_res = self.client.get(self.fut_bases, "/fapi/v1/ticker/24hr")
-        prem_res = self.client.get(self.fut_bases, "/fapi/v1/premiumIndex")
+        price_res = self.fut_client.get(self.fut_bases, "/fapi/v1/ticker/price")
+        book_res = self.fut_client.get(self.fut_bases, "/fapi/v1/ticker/bookTicker")
+        vol_res = self.fut_client.get(self.fut_bases, "/fapi/v1/ticker/24hr")
+        prem_res = self.fut_client.get(self.fut_bases, "/fapi/v1/premiumIndex")
         prices = _by_symbol(_as_rows(price_res.data))
         books = _by_symbol(_as_rows(book_res.data))
         vols = _by_symbol(_as_rows(vol_res.data))

@@ -13,6 +13,7 @@ def test_unofficial_host_rejected():
 def test_official_hosts_include_fallbacks():
     assert "data-api.binance.vision" in OFFICIAL_HOSTS
     assert "api.bytick.com" in OFFICIAL_HOSTS
+    assert "prices.curve.finance" in OFFICIAL_HOSTS
     assert is_official_url("https://fapi.binance.com/fapi/v1/ticker/price")
     assert not is_official_url("https://binance-unofficial.example/api")
     assert not is_official_url("ftp://api.binance.com/x")

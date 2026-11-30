@@ -25,6 +25,7 @@ OFFICIAL_HOSTS = frozenset(
         "mainnet.zklighter.elliot.ai",
         "api-v3.raydium.io",
         "api.dexscreener.com",
+        "prices.curve.finance",
         "api.geckoterminal.com",
         "api.coingecko.com",
         "pro-api.coingecko.com",

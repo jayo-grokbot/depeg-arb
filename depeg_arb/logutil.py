@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
 import re
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Optional
+from contextlib import contextmanager
+from typing import Iterator, Optional
 from zoneinfo import ZoneInfo
 
 DEFAULT_TZ = "Asia/Hong_Kong"
@@ -15,6 +17,24 @@ DEFAULT_LOG_PATH = Path(__file__).resolve().parents[1] / "logs" / "depeg_arb.log
 DEFAULT_MAX_BYTES = 5 * 1024 * 1024
 DEFAULT_BACKUP_COUNT = 5
 LOGGER_NAME = "depeg_arb"
+
+# When True, routine retry chatter is suppressed (scan loop). Errors still
+# use echo() directly and are not gated by this flag.
+_scan_quiet_logs: contextvars.ContextVar[bool] = contextvars.ContextVar("scan_quiet_logs", default=False)
+
+
+def scan_logs_quiet() -> bool:
+    return bool(_scan_quiet_logs.get())
+
+
+@contextmanager
+def quiet_scan_logs() -> Iterator[None]:
+    token = _scan_quiet_logs.set(True)
+    try:
+        yield
+    finally:
+        _scan_quiet_logs.reset(token)
+
 
 # Env vars whose values must never appear in a log line.
 _SECRET_ENV_KEYS = (

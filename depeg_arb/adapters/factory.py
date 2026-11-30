@@ -7,7 +7,7 @@ from typing import Any
 from ..config import AppConfig
 from .binance import BinanceAdapter
 from .cex_rest import BitgetAdapter, BybitAdapter, GateAdapter, KrakenAdapter, OkxAdapter
-from .onchain import RaydiumAdapter, UniswapAdapter
+from .onchain import CurveAdapter, PancakeSwapAdapter, RaydiumAdapter, UniswapAdapter
 from .perp_dex import AsterAdapter, HyperliquidAdapter, LighterAdapter
 
 
@@ -23,6 +23,8 @@ ADAPTERS = {
     "lighter": LighterAdapter,
     "uniswap": UniswapAdapter,
     "raydium": RaydiumAdapter,
+    "curve": CurveAdapter,
+    "pancakeswap": PancakeSwapAdapter,
 }
 
 

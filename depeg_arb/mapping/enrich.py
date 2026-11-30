@@ -157,9 +157,12 @@ def attach_listing_prices(
     listings: Iterable[VenueInstrument],
     tickers_by_exchange: Optional[dict[str, list[dict[str, Any]]]] = None,
 ) -> int:
-    """Fill VenueInstrument.price_usd from official identity tickers when missing.
+    """Fill VenueInstrument.price_usd from CoinGecko / CMC / Paprika identity tickers.
 
-    Prices are for the name+price mapping fallback only; they never admit volume.
+    Retired for the name+price identity fallback, which must use official
+    venue last/mark via `attach_venue_listing_prices` instead. Left in place
+    so callers that still want identity-ticker prices can opt in explicitly.
+    These prices never admit volume.
     """
     index: dict[tuple[str, str, str], Any] = {}
     for ex_id, rows in (tickers_by_exchange or {}).items():
@@ -184,6 +187,95 @@ def attach_listing_prices(
         if not ex_id:
             continue
         px = index.get((ex_id, (inst.base_native or "").upper(), (inst.quote_native or "").upper()))
+        if px is not None:
+            inst.price_usd = px
+            attached += 1
+    return attached
+
+
+
+VENUE_USD_QUOTES = frozenset({"USD", "USDT", "USDC"})
+
+
+def official_quote_usd_price(quote):
+    """Official venue last, else mark, else the adapter's chosen price.
+
+    Only USDT/USDC/USD quotes are treated as USD. Never invent a price or
+    convert other quote currencies.
+    """
+    from decimal import Decimal
+
+    if quote is None:
+        return None
+    q = (getattr(quote, "quote_native", None) or "").upper()
+    if q not in VENUE_USD_QUOTES:
+        return None
+
+    def _pos(v):
+        if v is None or v == "":
+            return None
+        try:
+            d = v if isinstance(v, Decimal) else Decimal(str(v))
+        except Exception:
+            return None
+        return d if d > 0 else None
+
+    for attr in ("last", "mark", "price"):
+        px = _pos(getattr(quote, attr, None))
+        if px is not None:
+            return px
+    return None
+
+
+def attach_venue_listing_prices(listings, quotes) -> int:
+    """Fill VenueInstrument.price_usd from official venue last/mark when missing.
+
+    Used by the name+price identity fallback. Does not read CoinGecko or
+    CoinPaprika tickers. Existing price_usd on the instrument is left as-is
+    (callers must only put official venue USD there). Quotes whose currency
+    is not USD/USDT/USDC are ignored.
+    """
+    from ..adapters.base import compact_symbol
+    from ..models import mapping_key
+
+    index: dict[str, object] = {}
+    alias_index: dict[tuple[str, str, str], object] = {}
+    for quote in quotes or []:
+        px = official_quote_usd_price(quote)
+        if px is None:
+            continue
+        venue = (getattr(quote, "venue", None) or "").lower()
+        symbol = getattr(quote, "venue_symbol", None) or ""
+        market = getattr(quote, "market_type", None)
+        key = mapping_key(venue, symbol, market)
+        index[key] = px
+        compact = compact_symbol(symbol)
+        mt = market.value if hasattr(market, "value") else str(market or "")
+        if compact:
+            alias_index.setdefault((venue, compact, mt), px)
+        # also index compact base+quote
+        base = (getattr(quote, "base_native", None) or "").upper()
+        q = (getattr(quote, "quote_native", None) or "").upper()
+        if base and q:
+            alias_index.setdefault((venue, compact_symbol(f"{base}{q}"), mt), px)
+
+    attached = 0
+    for inst in listings or []:
+        if getattr(inst, "price_usd", None) is not None:
+            continue
+        if (inst.quote_native or "").upper() not in VENUE_USD_QUOTES:
+            continue
+        px = index.get(inst.mapping_key())
+        if px is None:
+            venue = (inst.venue or "").lower()
+            mt = inst.market_type.value if hasattr(inst.market_type, "value") else str(inst.market_type or "")
+            for raw in (inst.venue_symbol, inst.venue_instrument_id, f"{inst.base_native or ''}{inst.quote_native or ''}"):
+                compact = compact_symbol(raw or "")
+                if not compact:
+                    continue
+                px = alias_index.get((venue, compact, mt))
+                if px is not None:
+                    break
         if px is not None:
             inst.price_usd = px
             attached += 1

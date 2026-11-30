@@ -9,15 +9,35 @@ from typing import Any, Optional
 from .adapters.factory import build_adapters
 from .config import AppConfig, load_config
 from .mapping.table import TokenTable, load_json_list_or_dict, load_table
-from .mapping.updater import apply_and_write, load_ticker_allowlist, proposal_summary, propose_updates
+from .mapping.updater import (
+    apply_and_write,
+    apply_review_volume_filter,
+    load_ticker_allowlist,
+    proposal_summary,
+    propose_updates,
+)
 from .mapping.volume_filter import aggregate_volumes, apply_volume_filter, load_meme_denylist
-from .mapping.enrich import enrich_listings, build_ticker_index, attach_listing_prices
+from .mapping.enrich import enrich_listings, build_ticker_index, attach_venue_listing_prices
 from .mapping.ticker_sources import collect_identity_tickers, wanted_cg_exchange_ids
-from .mapping.history import build_history_breakdowns, fetch_all_venue_history
+from .mapping.history import (
+    HistoryFetcher,
+    build_history_breakdowns,
+    fetch_all_venue_history,
+    fetch_review_candidate_history,
+    review_history_for_cache,
+)
 from .mapping.onchain_subset import apply_onchain_subset
+from .mapping.onchain_stocks import apply_onchain_stock_product_lines
 from .logutil import echo, log_event, setup_from_config
 from .models import is_table_market_type, jsonable
 from .scan.alerts import print_report, scan_quotes
+from .scan.stablecoin import (
+    drop_monitored_stable_quotes,
+    exclude_monitored_stables_for_general_scan,
+    merge_stablecoin_report,
+    run_stablecoin_monitor,
+    stablecoin_enabled,
+)
 from .strategy.fetch_plan import FetchStrategy, FetchResult
 
 
@@ -54,85 +74,58 @@ def make_strategy(cfg: AppConfig) -> FetchStrategy:
     )
 
 
+def _log_venue_price_errors(result: FetchResult) -> None:
+    """Print official venue fetch failures; never substitute another price source."""
+    errors = result.errors()
+    if not errors:
+        return
+    echo(
+        "无法从官方接口获取部分场所的价格，不会用 CoinGecko 或其他来源填补；"
+        "将仅使用已拿到的可成交报价继续比较（不足两个对照则不预警）。"
+    )
+    for e in errors:
+        venue = e.get("venue") or "?"
+        err = (e.get("error") or "unknown error").strip()
+        status = e.get("status")
+        if len(err) > 240:
+            err = err[:240] + "..."
+        extra = f" HTTP {status}" if status else ""
+        echo(f"  拉价失败 {venue}:{extra} {err}")
+
+
 def fetch_once(cfg: AppConfig, table: TokenTable, strategy: FetchStrategy | None = None) -> FetchResult:
     adapters = build_adapters(cfg)
     strategy = strategy or make_strategy(cfg)
     result = strategy.fetch(adapters, table)
-    result = _maybe_coingecko_fill(cfg, table, result)
-    return result
-
-
-def _maybe_coingecko_fill(cfg: AppConfig, table: TokenTable, result: FetchResult) -> FetchResult:
-    from .fallback import apply_coingecko_fallback
-
-    return apply_coingecko_fallback(cfg, table, result)
-
-
-def _append_coingecko(cfg: AppConfig, table: TokenTable, result: FetchResult) -> FetchResult:
-    from .adapters.coingecko import CoinGeckoAdapter
-    from .config import VenueConfig
-    from .models import VenueInstrument, MarketType
-
-    vcfg = VenueConfig(
-        name="coingecko",
-        enabled=True,
-        base_urls=[cfg.coingecko_base],
-        https_proxy=None,
-        relay_url=cfg.relay_url,
-        relay_token=cfg.relay_token,
-        relay_mode=cfg.relay_mode,
-    )
-    # Inherit a default proxy if set globally.
-    from .config import env_proxy
-    vcfg.https_proxy = env_proxy()
-    adapter = CoinGeckoAdapter(vcfg, base_url=cfg.coingecko_base)
-    packed = []
-    ids = []
-    for cid, tok in table.canonical.items():
-        if not tok.coingecko_id:
-            continue
-        if tok.status.value != "active":
-            continue
-        ids.append(tok.coingecko_id)
-        packed.append(
-            VenueInstrument(
-                venue="coingecko",
-                venue_symbol=cid,
-                market_type=MarketType.SPOT,
-                base_native=tok.aliases[0] if tok.aliases else cid,
-                quote_native="USD",
-                venue_instrument_id=tok.coingecko_id,
-                coingecko_id=tok.coingecko_id,
-                dex_id=cid,
-            )
-        )
-    quotes = adapter.fetch_ids(ids, {i.coingecko_id: i for i in packed})
-    for q in quotes:
-        if not q.canonical_id:
-            # recover from packed
-            for inst in packed:
-                if inst.coingecko_id == q.venue_symbol:
-                    q.canonical_id = inst.dex_id
-                    break
-        q.tradable = False
-    from .strategy.fetch_plan import VenueFetchResult
-
-    vr = VenueFetchResult(
-        venue="coingecko",
-        quotes=quotes,
-        requested=len(ids),
-        error="; ".join(e.get("error", "") for e in adapter.last_errors) or None,
-        error_status=(adapter.last_errors or [{}])[0].get("status") if adapter.last_errors else None,
-    )
-    result.quotes.extend(quotes)
-    result.per_venue.append(vr)
+    _log_venue_price_errors(result)
     return result
 
 
 def run_scan(cfg: AppConfig, table: TokenTable, strategy: FetchStrategy | None = None):
-    result = fetch_once(cfg, table, strategy)
-    family_of = {cid: c.family_id for cid, c in table.canonical.items() if c.family_id}
-    report = scan_quotes(result.quotes, cfg, family_of=family_of, fetch_errors=result.errors())
+    # Filter monitored stables out of the in-memory general-scan view only.
+    # The on-disk token table is unchanged; fetch still collects CEX all-market
+    # spot tickers for the dedicated stablecoin monitor.
+    scan_table, dropped_ids = exclude_monitored_stables_for_general_scan(table, cfg)
+    result = fetch_once(cfg, scan_table, strategy)
+    quotes = drop_monitored_stable_quotes(
+        result.quotes, cfg, table=table, dropped_ids=dropped_ids
+    )
+    family_of = {
+        cid: c.family_id
+        for cid, c in getattr(scan_table, "canonical", {}).items()
+        if getattr(c, "family_id", None)
+    }
+    report = scan_quotes(quotes, cfg, family_of=family_of, fetch_errors=result.errors())
+    # Dedicated stablecoin monitor: reuse the scan's already-fetched all-market
+    # CEX spot tickers (no second ticker request). Findings merge into this
+    # same report so print_report emits one unified alert, including 5%-only.
+    if stablecoin_enabled(cfg):
+        stable = run_stablecoin_monitor(
+            cfg,
+            cex_spot_quotes=list(getattr(result, "all_spot_quotes", None) or []),
+            fetch_cex_tickers=False,
+        )
+        report = merge_stablecoin_report(report, stable)
     return result, report
 
 
@@ -217,6 +210,79 @@ def _coingecko_for_update(cfg: AppConfig):
     return CoinGeckoAdapter(vcfg, base_url=vcfg.base_urls[0], min_interval=1.3)
 
 
+def attach_official_venue_listing_prices(
+    listings,
+    adapters,
+    cfg: AppConfig,
+    fetch_cache=None,
+) -> int:
+    """Fetch official venue last/mark and attach as USD for the name+price fallback.
+
+    Only uses each listing venue's official ticker endpoint (already used by
+    that venue's adapter). On-chain venues are skipped because they do not
+    create new canonicals on this path. Failures are logged and left unpriced;
+    CoinGecko / CoinPaprika prices are never substituted. USDT/USDC/USD quotes
+    are treated as USD.
+    """
+    from .mapping.onchain_subset import ONCHAIN_VENUES
+    from .retryutil import retry_call, should_retry_error
+
+    by_venue: dict[str, list] = {}
+    for inst in listings or []:
+        by_venue.setdefault((inst.venue or "").lower(), []).append(inst)
+
+    attached = 0
+    if fetch_cache is not None and getattr(fetch_cache, "is_replay", False):
+        for name, items in by_venue.items():
+            name = (name or "").lower()
+            if not name or name in ONCHAIN_VENUES or not items:
+                continue
+            quotes = fetch_cache.require_quotes(name)
+            n = attach_venue_listing_prices(items, quotes or [])
+            attached += n
+            echo(f"  official venue USD prices {name:12} attached={n} of {len(items)} (from cache)", flush=True)
+        return attached
+
+    for adapter in adapters or []:
+        name = (getattr(adapter, "name", None) or "").lower()
+        if not name or name in ONCHAIN_VENUES:
+            continue
+        items = by_venue.get(name) or []
+        if not items:
+            continue
+
+        def _fetch(_adapter=adapter, _items=items):
+            return _adapter.fetch_quotes(_items)
+
+        try:
+            quotes = retry_call(
+                _fetch,
+                attempts=max(3, int(getattr(cfg, "retry_count", 8) or 8)),
+                initial_sleep=1.5,
+                backoff=1.8,
+                max_sleep=25.0,
+                label=f"fetch_quotes {name}",
+                retry_if=lambda exc: should_retry_error(exc, retry_geo=False),
+            )
+            n = attach_venue_listing_prices(items, quotes or [])
+            attached += n
+            if fetch_cache is not None and getattr(fetch_cache, "is_record", False):
+                fetch_cache.save_quotes(name, quotes or [])
+            errors = list(getattr(adapter, "last_errors", None) or [])
+            if errors:
+                echo(f"  {name} official ticker errors={len(errors)}; will not fill from CoinGecko", flush=True)
+            echo(f"  official venue USD prices {name:12} attached={n} of {len(items)}", flush=True)
+        except Exception as exc:
+            if fetch_cache is not None and getattr(fetch_cache, "is_record", False):
+                fetch_cache.save_quotes(name, [], error={"error": type(exc).__name__, "status": getattr(exc, "status", None)})
+            echo(
+                f"  official venue tickers {name:12} ERR {type(exc).__name__}: {exc}; "
+                "will not fill from CoinGecko or CoinPaprika",
+                flush=True,
+            )
+    return attached
+
+
 def run_update_mappings(
     cfg: AppConfig,
     table: TokenTable,
@@ -225,52 +291,87 @@ def run_update_mappings(
     apply_volume: bool = True,
     strategy: FetchStrategy | None = None,
     refresh_seeds: bool = True,
+    fetch_cache=None,
+    adapters=None,
 ) -> dict[str, Any]:
     import copy
     from decimal import Decimal
 
     from .adapters.coingecko import CG_EXCHANGE_IDS
+    from .mapping.onchain_subset import ONCHAIN_VENUES
     from .models import ContractId, TokenStatus, utcnow
 
-    adapters = build_adapters(cfg)
+    replay = fetch_cache is not None and getattr(fetch_cache, "is_replay", False)
+    record = fetch_cache is not None and getattr(fetch_cache, "is_record", False)
+    if replay:
+        adapters = []
+    elif adapters is None:
+        adapters = build_adapters(cfg)
     strategy = strategy or make_strategy(cfg)
     listings = []
     list_errors = []
     from .retryutil import retry_call, should_retry_error
 
-    for adapter in adapters:
-        name = getattr(adapter, "name", "?")
-
-        def _list(_adapter=adapter):
-            return _adapter.list_instruments()
-
-        try:
-            items = retry_call(
-                _list,
-                attempts=max(3, int(getattr(cfg, "retry_count", 8) or 8)),
-                initial_sleep=1.5,
-                backoff=1.8,
-                max_sleep=25.0,
-                label=f"list_instruments {name}",
-                retry_if=lambda exc: should_retry_error(exc, retry_geo=False),
-            )
+    if replay:
+        venues = fetch_cache.listing_venues()
+        if not venues:
+            from .mapping.build_cache import MappingCacheMiss
+            raise MappingCacheMiss("listings", "(any venue)", fetch_cache.snapshot_dir / "listings", fetch_cache.snapshot_dir)
+        seen = set()
+        for name in venues:
+            items = fetch_cache.require_listings(name)
             listings.extend(items)
+            seen.add(name)
             n_spot = sum(1 for i in items if str(getattr(i.market_type, "value", i.market_type)) == "spot")
             n_swap = sum(1 for i in items if str(getattr(i.market_type, "value", i.market_type)) == "swap")
             n_fut = sum(1 for i in items if str(getattr(i.market_type, "value", i.market_type)) in {"future", "futures"})
             echo(
-                f"  listed {name:12} {len(items):5} instruments spot={n_spot} swap={n_swap} future={n_fut}",
+                f"  listed {name:12} {len(items):5} instruments spot={n_spot} swap={n_swap} future={n_fut} (from cache)",
                 flush=True,
             )
-            errors = list(getattr(adapter, "last_errors", None) or [])
-            if errors:
-                list_errors.extend({"venue": name, **(e if isinstance(e, dict) else {"error": str(e)})} for e in errors)
-                echo(f"  {name} list_errors={errors}", flush=True)
-            if not items and not errors:
-                echo(f"  {name} listed 0 instruments with no exception (empty official list or parse miss)", flush=True)
-        except Exception as exc:
-            list_errors.append({"venue": name, "error": str(exc), "status": getattr(exc, "status", None)})
-            echo(f"  listed {name:12} ERR {type(exc).__name__}: {exc}", flush=True)
+        for vcfg in cfg.enabled_venues():
+            name = (vcfg.name or "").lower()
+            if not name or name in seen or name in ONCHAIN_VENUES:
+                continue
+            fetch_cache.require_listings(name)
+    else:
+        for adapter in adapters:
+            name = getattr(adapter, "name", "?")
+
+            def _list(_adapter=adapter):
+                return _adapter.list_instruments()
+
+            try:
+                items = retry_call(
+                    _list,
+                    attempts=max(3, int(getattr(cfg, "retry_count", 8) or 8)),
+                    initial_sleep=1.5,
+                    backoff=1.8,
+                    max_sleep=25.0,
+                    label=f"list_instruments {name}",
+                    retry_if=lambda exc: should_retry_error(exc, retry_geo=False),
+                )
+                listings.extend(items)
+                if record:
+                    fetch_cache.save_listings(name, items)
+                n_spot = sum(1 for i in items if str(getattr(i.market_type, "value", i.market_type)) == "spot")
+                n_swap = sum(1 for i in items if str(getattr(i.market_type, "value", i.market_type)) == "swap")
+                n_fut = sum(1 for i in items if str(getattr(i.market_type, "value", i.market_type)) in {"future", "futures"})
+                echo(
+                    f"  listed {name:12} {len(items):5} instruments spot={n_spot} swap={n_swap} future={n_fut}",
+                    flush=True,
+                )
+                errors = list(getattr(adapter, "last_errors", None) or [])
+                if errors:
+                    list_errors.extend({"venue": name, **(e if isinstance(e, dict) else {"error": str(e)})} for e in errors)
+                    echo(f"  {name} list_errors={errors}", flush=True)
+                if not items and not errors:
+                    echo(f"  {name} listed 0 instruments with no exception (empty official list or parse miss)", flush=True)
+            except Exception as exc:
+                if record:
+                    fetch_cache.save_listings(name, [], error={"error": type(exc).__name__, "status": getattr(exc, "status", None)})
+                list_errors.append({"venue": name, "error": str(exc), "status": getattr(exc, "status", None)})
+                echo(f"  listed {name:12} ERR {type(exc).__name__}: {exc}", flush=True)
     dropped_fut = sum(1 for i in listings if not is_table_market_type(i.market_type))
     if dropped_fut:
         listings = [i for i in listings if is_table_market_type(i.market_type)]
@@ -283,7 +384,24 @@ def run_update_mappings(
     contract_index: dict[str, str] = {}
     tickers_by_ex: dict[str, list] = {}
     gecko = None
-    if cfg.coingecko_fallback or cfg.coingecko_enabled:
+    ticker_source_stats: dict[str, Any] = {}
+    # CoinGecko is used here only for mapping identity (tickers / coin ids),
+    # never to fill missing scan/fetch prices. This runs regardless of the
+    # retired coingecko.fallback / coingecko.enabled price-fill flags.
+    if replay:
+        markets_meta, contract_index, tickers_by_ex, ticker_source_stats, gecko_errors = fetch_cache.require_identity()
+        enrich_stats = enrich_listings(
+            listings,
+            ticker_index=build_ticker_index(tickers_by_ex),
+            contract_index=contract_index,
+        )
+        enrich_stats["ticker_sources"] = ticker_source_stats
+        echo(
+            f"identity from cache markets={len(markets_meta)} contracts={len(contract_index)} "
+            f"exchanges={len(tickers_by_ex)}",
+            flush=True,
+        )
+    else:
         try:
             gecko = _coingecko_for_update(cfg)
             echo("CoinGecko: fetching /coins/markets pages...", flush=True)
@@ -334,6 +452,7 @@ def run_update_mappings(
                 cmc=cmc_adapter,
                 paprika=paprika_adapter,
                 known_gecko_ids=known_gecko_ids,
+                fetch_cache=fetch_cache,
             )
             enrich_stats = enrich_listings(
                 listings,
@@ -354,6 +473,15 @@ def run_update_mappings(
                 )
         except Exception as exc:
             list_errors.append({"venue": "coingecko", "error": type(exc).__name__, "status": getattr(exc, "status", None)})
+        if record:
+            fetch_cache.save_identity(
+                markets_meta=markets_meta,
+                contract_index=contract_index,
+                tickers_by_ex=tickers_by_ex,
+                ticker_source_stats=ticker_source_stats,
+                gecko_errors=gecko_errors,
+            )
+
 
     contracts_by_gecko: dict[str, list] = {}
     for key, gid in contract_index.items():
@@ -364,9 +492,9 @@ def run_update_mappings(
 
     allow = load_ticker_allowlist(cfg.ticker_allowlist_path)
     existing_ids = set(table.canonical)
-    priced = attach_listing_prices(listings, tickers_by_ex)
+    priced = attach_official_venue_listing_prices(listings, adapters, cfg, fetch_cache=fetch_cache)
     echo(
-        f"attached official ticker USD prices to {priced} listings for name+price identity fallback",
+        f"attached official venue USD last/mark to {priced} listings for name+price identity fallback",
         flush=True,
     )
     proposal = propose_updates(
@@ -376,16 +504,52 @@ def run_update_mappings(
         gecko_contract_index=contract_index,
         markets_meta=markets_meta,
         contracts_by_gecko=contracts_by_gecko,
-        price_threshold_bps=float(cfg.default_threshold_bps or 1000),
+        price_threshold_bps=float(getattr(cfg, "name_price_threshold_bps", 500) or 500),
     )
     summary = proposal_summary(proposal)
     echo(
         f"identity proposal new_canonical={summary.get('new_canonical')} "
         f"new_mappings={summary.get('new_mappings')} "
         f"name_and_price_proximity={summary.get('name_and_price_proximity')} "
-        f"review={summary.get('review')} ignored_unmapped={summary.get('ignored_unmapped')}",
+        f"canonical_merges={len(summary.get('canonical_merges') or [])} "
+        f"review_candidates={summary.get('review')} ignored_unmapped={summary.get('ignored_unmapped')}",
         flush=True,
     )
+
+    floor = Decimal(str(cfg.volume_floor_usd))
+    window = int(cfg.volume_window_days or 30)
+    history_today = fetch_cache.asof_date if replay else None
+    history_fetcher = None if replay else HistoryFetcher(cfg, adapters)
+    echo(
+        f"fetching official 1d history for {len(proposal.review_items)} review candidates "
+        f"(floor={floor} window_days={window})...",
+        flush=True,
+    )
+    review_series = fetch_review_candidate_history(
+        cfg,
+        proposal.review_items,
+        adapters=adapters,
+        fetcher=history_fetcher,
+        fetch_cache=fetch_cache,
+    )
+    apply_review_volume_filter(
+        proposal,
+        review_series,
+        floor_usd=floor,
+        window_days=window,
+        today=history_today,
+    )
+    summary = proposal_summary(proposal)
+    echo(
+        f"review volume filter kept={summary.get('review')} "
+        f"dropped={summary.get('review_dropped_volume')} "
+        f"(below floor, no history, or blocked do not enter review_queue.json)",
+        flush=True,
+    )
+    if (not apply_volume) and fetch_cache is not None and getattr(fetch_cache, "is_record", False):
+        extra = review_history_for_cache(review_series)
+        if extra:
+            fetch_cache.save_history(extra, merge=True)
 
     work = copy.deepcopy(table)
     work = proposal.apply(work)
@@ -420,10 +584,15 @@ def run_update_mappings(
         meme_ids, meme_tickers = load_meme_denylist(meme_raw if isinstance(meme_raw, dict) else {})
         n_mapped = sum(1 for rec in work.mappings.values() if rec.canonical_id in work.canonical)
         echo(f"fetching official 1d history for mapped instruments (canonicals={len(work.canonical)} mappings~={n_mapped})...", flush=True)
-        venue_series = fetch_all_venue_history(cfg, work, adapters=adapters)
+        venue_series = fetch_all_venue_history(
+            cfg,
+            work,
+            adapters=adapters,
+            fetcher=history_fetcher,
+            fetch_cache=fetch_cache,
+            extra_series=review_history_for_cache(review_series),
+        )
         echo(f"venue history series={sum(len(v) for v in venue_series.values())} blocked={sorted({s.venue+'/'+s.market_type for v in venue_series.values() for s in v if s.blocked})}", flush=True)
-        floor = Decimal(str(cfg.volume_floor_usd))
-        window = int(cfg.volume_window_days or 30)
         # Admission is per trading pair from official venue 1d klines.
         # CoinGecko coin-level market_chart / total_volume is never used to
         # qualify a pair (or the token).
@@ -442,6 +611,7 @@ def run_update_mappings(
             window_days=window,
             cg_by_canonical=None,
             volume_24h_by_canonical=vol24,
+            today=history_today,
         )
         breakdowns = {cid: hb.as_volume_breakdown() for cid, hb in history.items()}
         decisions = apply_volume_filter(
@@ -456,13 +626,42 @@ def run_update_mappings(
         )
         new_ids = {c.canonical_id for c in proposal.new_canonicals}
         dropped_new = _prune_new_failures(work, new_ids)
-        echo("attaching Uniswap/Raydium mappings only for CEX/perp-admitted tokens...", flush=True)
+        echo("attaching official on-chain stock product-line pools (Ondo, xStocks, bStocks, Robinhood)...", flush=True)
+        stock_floor = Decimal(str(getattr(cfg, "onchain_stocks_volume_floor_usd", None) or 10_000))
+        stock_window = int(getattr(cfg, "onchain_stocks_window_days", None) or 10)
+        onchain_stocks_summary = apply_onchain_stock_product_lines(
+            work,
+            listings=listings,
+            floor_usd=stock_floor,
+            window_days=stock_window,
+            cfg=cfg,
+            fetch_cache=fetch_cache,
+            today=history_today,
+            threshold_bps=float(getattr(cfg, "name_price_threshold_bps", None) or 500),
+        )
+        echo(
+            f"  onchain stocks: catalog={onchain_stocks_summary.catalog_rows} "
+            f"inserted={onchain_stocks_summary.inserted} skipped_dedup={onchain_stocks_summary.skipped_dedup} "
+            f"no_unique_match={onchain_stocks_summary.skipped_no_unique_match} "
+            f"below_floor={onchain_stocks_summary.skipped_below_floor} "
+            f"no_history={onchain_stocks_summary.skipped_no_history}",
+            flush=True,
+        )
+        echo("attaching Uniswap/Raydium/Curve/PancakeSwap mappings only for CEX/perp-admitted tokens...", flush=True)
+        onchain_floor = Decimal(str(getattr(cfg, "onchain_volume_floor_usd", None) or 50_000))
+        onchain_window = int(getattr(cfg, "onchain_volume_window_days", None) or 10)
         onchain_summary = apply_onchain_subset(
-            work, floor_usd=floor, window_days=window, cfg=cfg
+            work,
+            floor_usd=onchain_floor,
+            window_days=onchain_window,
+            cfg=cfg,
+            fetch_cache=fetch_cache,
+            today=history_today,
         )
         echo(
             f"  onchain subset: cex_perp_admitted={onchain_summary.admitted_cex_perp} "
             f"uniswap_active={onchain_summary.uniswap_active} raydium_active={onchain_summary.raydium_active} "
+            f"curve_active={onchain_summary.curve_active} pancakeswap_active={onchain_summary.pancakeswap_active} "
             f"inactivated={onchain_summary.inactivated} below_floor={onchain_summary.skipped_below_floor} "
             f"no_history={onchain_summary.skipped_no_history}",
             flush=True,
@@ -470,7 +669,7 @@ def run_update_mappings(
         n_map_after = sum(
             1
             for rec in work.mappings.values()
-            if rec.canonical_id in work.canonical and rec.venue not in {"uniswap", "raydium"}
+            if rec.canonical_id in work.canonical and rec.venue not in {"uniswap", "raydium", "curve", "pancakeswap"}
         )
         history_stats = {
             "prefilter_24h_usd": float(prefilter),
@@ -504,6 +703,7 @@ def run_update_mappings(
             ],
             "fetch_errors": [],
             "history": history_stats,
+            "onchain_stocks": onchain_stocks_summary.as_dict(),
             "onchain_subset": onchain_summary.as_dict(),
         }
     elif not dry_run:
@@ -546,6 +746,18 @@ def run_update_mappings(
             seeds_written = refresh_fixture_seeds(cfg)
         table = work
 
+    cache_info = None
+    if fetch_cache is not None:
+        if record:
+            cache_info = fetch_cache.finish_record(source="live-record")
+        else:
+            cache_info = {
+                "mode": fetch_cache.mode,
+                "snapshot_id": fetch_cache.snapshot_id,
+                "snapshot_dir": str(fetch_cache.snapshot_dir),
+                "asof_utc_date": fetch_cache.asof_date.isoformat() if fetch_cache.asof_date else None,
+            }
+
     return {
         "dry_run": dry_run,
         "list_errors": list_errors,
@@ -557,5 +769,6 @@ def run_update_mappings(
         "review_queue_size": len((queue or {}).get("items") or []),
         "seeds_written": seeds_written,
         "asof": utcnow().isoformat(),
+        "fetch_cache": cache_info,
     }
 

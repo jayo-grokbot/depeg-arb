@@ -15,3 +15,11 @@ htmlcov/
 archive-*/
 .pytest_cache/
 *.bak
+
+.secrets/
+
+# update-mappings fetch snapshots (listings/quotes/history/on-chain)
+cache/
+
+# local fixture snapshots
+fixtures-prerun-backup-*/

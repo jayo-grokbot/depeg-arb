@@ -5,9 +5,13 @@
 # aliases 只是给人看的备注，单独写 ticker（如 INIT / ACE / OPENAI / KOR）
 # 不会生效，以免同名交易对被误伤。
 #
-# 当前是临时名单：Initia、Fusionist(ACE)、OpenAI PreStocks、Kor Protocol。
+# 当前名单：Initia、Fusionist(ACE)、OpenAI PreStocks、Kor Protocol，
+# 以及 1000x 合约与单价会对上的 LUNC/1000LUNC、CHEEMS/1000CHEEMS、
+# TAG/1000TAG、CAT/1000CAT、XEC/1000XEC，
+# 还有因身份源把不同标的写成同一 canonical 的 rT/RT1（RealGo）
+# 和 rON/RONIN（Ronin）。
 
-note: Provisional alert skip list. Match by canonical_id / coingecko_id only; aliases are documentation.
+note: Alert skip list. Match by canonical_id / coingecko_id only; aliases are documentation.
 
 items:
   - canonical_id: asset:initia
@@ -26,3 +30,37 @@ items:
     coingecko_id: kor-protocol
     display_name: Kor Protocol
     aliases: [KOR]
+  - canonical_id: asset:terra-luna
+    coingecko_id: terra-luna
+    display_name: Terra Luna Classic
+    aliases: [LUNC, 1000LUNC]
+  - canonical_id: asset:cheems-token
+    coingecko_id: cheems-token
+    display_name: Cheems Token
+    aliases: [CHEEMS, 1000CHEEMS]
+  - canonical_id: asset:tagger
+    coingecko_id: tagger
+    display_name: TAGGER
+    aliases: [TAG, 1000TAG]
+  - canonical_id: asset:1000cat
+    coingecko_id: 1000cat
+    display_name: 1000CAT
+    aliases: [1000CAT]
+  - canonical_id: asset:simon-s-cat
+    coingecko_id: simon-s-cat
+    display_name: Simon's Cat
+    aliases: [CAT, 1000CAT]
+  - canonical_id: asset:ecash
+    coingecko_id: ecash
+    display_name: eCash
+    aliases: [XEC, 1000XEC]
+  - canonical_id: asset:realgo
+    coingecko_id: realgo
+    display_name: RealGo
+    aliases: [rT, RT1]
+    note: Bitget rT and RT1 were auto-mapped to the same canonical via case-folded ticker identity; prices differ by orders of magnitude.
+  - canonical_id: asset:ronin
+    coingecko_id: ronin
+    display_name: Ronin
+    aliases: [rON, RONIN]
+    note: Bitget rON and Binance RONIN were auto-mapped to the same canonical via case-folded ticker identity; prices differ by orders of magnitude.

@@ -32,12 +32,52 @@ depeg:
   include_aggregate_as_reference: false
 
 volume_filter:
-  # 准入：按单个交易对（场所+市场类型+符号），过去 window_days 个完整 UTC 日历日日均成交额
+  # CEX / 永续 DEX 准入：按单个交易对（场所+市场类型+符号），过去 window_days 个完整 UTC 日历日日均成交额
+  # 链上四个平台不使用这套 30 日 / 50 万美元规则，见下方 onchain。
   average_daily_volume_usd: 500000
   window_days: 30
   # 新币若 CoinGecko 24h 成交额低于此值，跳过昂贵的 30 日拉数（不是准入规则本身）
   history_prefilter_24h_usd: 50000
   # 最新 24h 仍写入 tokens.csv 的 volume_24h_usd，只作诊断，不再作为准入门槛
+
+# 链上子集（uniswap / raydium / curve / pancakeswap）：不会单独准入新 canonical，
+# 只给已经通过 CEX/永续 30 日日均 > $500,000 的代币挂映射。
+# 只考虑 Ethereum / Solana / BSC；某平台官方没有这三条中的某条就跳过，不虚构存在。
+# 只选对手盘为 USDT 或 USDC 的池。同一平台在多条允许链（或同一链上 USDT 与 USDC）
+# 都达标时，每条都写入独立映射（键含链和报价），扫描时全部参与比价。
+# 成交额：过去 10 个完整 UTC 日日均美元成交额必须严格大于 50,000（缺日省略、不当 0；
+# 用官方 GeckoTerminal 日线，不用 24h 快照代替）。拿不到 10 日历史则不写活跃映射。
+onchain:
+  average_daily_volume_usd: 50000
+  window_days: 10
+  allowed_chains: [ethereum, solana, bsc]
+  allowed_quotes: [USDT, USDC]
+
+# Optional. Official on-chain stock product lines (Ondo / xStocks / bStocks /
+# Robinhood) are a separate insert path with their own 10-day floor.
+# Defaults are used if this block is omitted, so config.yaml does not have
+# to be edited for the module to run.
+# onchain_stocks:
+#   average_daily_volume_usd: 10000
+#   window_days: 10
+
+# 稳定币脱锚监控（独立于本地 token 表；扫描时复用已拉取的 CEX 全市场现货 ticker，不再请求一次）。
+# 只看 CEX 现货和四个链上平台的 Ethereum / Solana / BSC，USDT/USDC（CEX 另收 USD）计价。
+# 近 10 个完整 UTC 日日均成交额必须严格大于 50,000（缺日省略、不当 0）。
+# 任一报价偏离 1 美元 5%（<0.95 或 >1.05），以及这些报价之间的 10% leave-one-out 偏离，
+# 都并进扫描的同一条 depeg 警报；5% 发现不会单独发送。U 指 United Stables。
+# 总扫描从本地 token 表读取时，按同一 tickers 列表从内存视图中排除这些资产，不产生一般 10% DEPEG；
+# 不删除或停用 token 表 / 映射行，仍由本模块监控。
+stablecoin_monitor:
+  enabled: true
+  tickers: [USDE, DAI, USDS, RLUSD, USDG, USD1, PYUSD, U, USDF, USDD, USDGO, USD0, FDUSD]
+  cex_venues: [binance, gate, bitget, bybit, kraken, okx]
+  quotes: [USDT, USDC, USD]
+  average_daily_volume_usd: 50000
+  window_days: 10
+  peg_threshold_bps: 500   # 5% from $1
+  # relative_threshold_bps: 1000   # 默认沿用 depeg.default_threshold_bps
+  onchain_venues: [uniswap, raydium, curve, pancakeswap]
 
 mapping:
   tokens_csv: data/tokens.csv
@@ -46,6 +86,14 @@ mapping:
   review_path: data/review_queue.json
   meme_denylist_path: fixtures/meme_denylist.json
   ticker_allowlist_path: fixtures/ticker_allowlist.json
+  # 无稳定 ID 时的兜底：按产品线去掉前缀/后缀后，跨所用各所官方美元价（USDT/USDC/USD 视为美元）互相比。
+  # 相对组中位数偏离严格小于 5% 且能对上已有 canonical 时并入该行（包括 asset: 行）；
+  # 多个包装行价格也在 5% 内则合并到一个 winner。否则至少两家 CEX/永续才新建 listed:{ticker}。
+  # 单所不会单独新建 listed: 代币，但可以并入已有标的。
+  name_price_threshold_bps: 500   # 5%
+  # update-mappings 拉数缓存。默认在线拉取并写入 cache_dir/<时间戳>/，再用 --from-cache 离线重建。
+  # 缺对象会失败，不会半路联网。--from-cache 写表默认进 snapshot/tables，不覆盖 data/ 活表。
+  cache_dir: cache/update-mappings
 
 fetch:
   concurrency: 6
@@ -63,12 +111,14 @@ relay:
   url: ""          # 例：http://203.0.113.10:8787   对应环境变量 DEPEG_RELAY_URL
   token: ""        # 与 VPS 上 RELAY_TOKEN 相同。也可只放在 .env 的 DEPEG_RELAY_TOKEN
   mode: fallback   # fallback=本机先直连，失败再走中继；always=全部经中继
-# 5) CoinGecko 临时回退（官方 API only）。某场所或字段拉失败时补价格/24h 成交额。
-#    fallback 默认 true。报价一律 source=coingecko、tradable=false，只作 REFERENCE，不可当可成交盘口。
-#    enabled=true 时即使没有缺口也会附上聚合对照价。需要更高额度时在 .env 填官方 Demo/Pro key（切勿提交）。
+# 5) CoinGecko 只用于 update-mappings 的身份匹配（ticker / coin id），
+#    不再在 scan / fetch 里用价格填补缺失场所。拉价失败时打印错误，
+#    并只用已拿到的可成交报价继续比较（对照不足 2 个则不预警）。
+#    fallback / enabled 默认均为 false，即使写成 true 也不会再把 CoinGecko 价写入扫描对照。
+#    身份拉取仍会使用官方 API；更高额度可在 .env 填官方 Demo/Pro key（切勿提交）。
 coingecko:
   enabled: false
-  fallback: true
+  fallback: false
   base_url: https://api.coingecko.com/api/v3
 
 
@@ -88,6 +138,9 @@ venues:
   binance:
     enabled: true
     market_types: [spot, swap]
+    # 现货保持直连官方备用主机 data-api.binance.vision，不要给整个币安设置 https_proxy。
+    # 仅 USD-M / fapi 需要代理时使用 futures_https_proxy 或环境变量 BINANCE_FUTURES_HTTPS_PROXY：
+    # futures_https_proxy: "http://127.0.0.1:7890"
     # https_proxy: "http://127.0.0.1:7890"    # 或 socks5h://127.0.0.1:1080
     # 也可设环境变量 BINANCE_HTTPS_PROXY / BINANCE_SOCKS_PROXY
   gate:
@@ -116,7 +169,13 @@ venues:
     market_types: [swap]
   uniswap:
     enabled: true
-    market_types: [spot]
+    market_types: [spot]   # official: Ethereum + BSC
   raydium:
     enabled: true
-    market_types: [spot]
+    market_types: [spot]   # official: Solana
+  curve:
+    enabled: true
+    market_types: [spot]   # official: Ethereum + BSC (no Solana)
+  pancakeswap:
+    enabled: true
+    market_types: [spot]   # official: BSC + Ethereum + Solana
