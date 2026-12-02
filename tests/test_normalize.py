@@ -14,15 +14,14 @@ def test_stablecoin_assumed_one_usd():
     assert note == "assumed_USDT_equals_usd"
 
 
-def test_stale_quotes_skipped():
+def test_old_quote_timestamp_still_enters_compare():
     cfg = make_cfg(stale_after_seconds=60)
     now = datetime(2026, 11, 29, 9, 0, tzinfo=timezone.utc)
     fresh = q("binance", "BTC/USDT", 100, age_seconds=10, now=now)
-    stale = q("okx", "BTC-USDT", 101, age_seconds=300, now=now)
-    used, skipped = normalize_quotes([fresh, stale], cfg, now)
-    assert len(used) == 1
-    assert used[0].quote.venue == "binance"
-    assert any(s["reason"] == "stale" and s["venue"] == "okx" for s in skipped)
+    old_ts = q("okx", "BTC-USDT", 101, age_seconds=300, now=now)
+    used, skipped = normalize_quotes([fresh, old_ts], cfg, now)
+    assert {nq.quote.venue for nq in used} == {"binance", "okx"}
+    assert not any(s.get("reason") == "stale" for s in skipped)
 
 
 def test_unsupported_quote_currency_skipped():

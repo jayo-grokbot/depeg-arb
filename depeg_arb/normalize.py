@@ -1,4 +1,4 @@
-"""Quote normalization: USD conversion, staleness, liquidity filters."""
+"""Quote normalization: USD conversion and liquidity filters."""
 
 from __future__ import annotations
 
@@ -90,14 +90,14 @@ def normalize_quotes(
     skipped: list[dict] = []
     for q in quotes:
         age = _age_seconds(q, now)
-        stale = age is not None and age > cfg.stale_after_seconds
+        # 本轮扫描拉到的价格一律进入比价，不再按 quoted_at / fetched_at 做过期过滤。
+        # 交易所返回里的时间常常是上一笔成交时间，和实际采用的买卖盘中间价不是同一时钟，
+        # 用它过滤会把此刻的盘口价丢掉。配置里的 stale_after_seconds 已忽略。
         usd, conv = price_in_usd(q, fx)
         thin = False
         skip = None
         if q.price is None or q.price <= 0:
             skip = "no_price"
-        elif stale:
-            skip = "stale"
         elif usd is None:
             skip = conv or "no_usd"
         else:
@@ -112,7 +112,7 @@ def normalize_quotes(
         nq = NormalizedQuote(
             quote=q,
             price_usd=usd,
-            stale=stale,
+            stale=False,
             thin=thin,
             skip_reason=skip,
             conversion_note=conv,

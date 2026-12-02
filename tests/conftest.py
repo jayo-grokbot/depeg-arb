@@ -11,6 +11,17 @@ from depeg_arb.config import AppConfig, VenueConfig
 from depeg_arb.models import MarketType, PriceKind, PriceQuote, utcnow
 
 
+
+@pytest.fixture(autouse=True)
+def _isolate_official_log(tmp_path_factory):
+    """Point rotating logs at a temp file so pytest never writes logs/depeg_arb.log."""
+    from depeg_arb import logutil
+
+    dest = tmp_path_factory.mktemp("pytest-logs") / "depeg_arb.log"
+    logutil.setup_logging(dest, force=True)
+    yield
+
+
 def make_cfg(**kwargs) -> AppConfig:
     data = dict(
         timezone="Asia/Hong_Kong",

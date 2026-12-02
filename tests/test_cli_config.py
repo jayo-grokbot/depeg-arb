@@ -49,6 +49,19 @@ def test_load_example_config(tmp_path: Path):
     assert mon.peg_threshold_bps == 500
     assert "hyperliquid" not in mon.cex_venues
     assert "uniswap" in mon.onchain_venues
+    assert cfg.webhook_url == ""
+    assert cfg.webhook_secret_file is None
+    assert cfg.webhook_timeout_seconds == 15
+    assert cfg.webhook_https_proxy == ""
+    assert cfg.email_host == ""
+    assert cfg.email_port == 465
+    assert cfg.email_user == ""
+    assert cfg.email_sender == ""
+    assert cfg.email_password_file is None
+    assert cfg.email_recipient == "liaozhijie3@outlook.com"
+    assert cfg.email_retry_times == 3
+    assert cfg.email_retry_sleep_seconds == 2
+    assert cfg.alerted_ledger_path.name == "alerted.yaml"
 
 
 def test_onchain_config_clips_disallowed_chains(tmp_path: Path):
@@ -64,3 +77,44 @@ def test_onchain_config_clips_disallowed_chains(tmp_path: Path):
     assert cfg.onchain_allowed_chains == ["ethereum", "solana", "bsc"]
     assert cfg.volume_floor_usd == 500_000
     assert cfg.volume_window_days == 30
+
+
+def test_cmd_scan_once_logs_start_end_and_no_alert(monkeypatch, tmp_path):
+    from argparse import Namespace
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from depeg_arb import cli
+    from depeg_arb.models import ScanReport
+    from tests.conftest import make_cfg
+
+    out = tmp_path / "data"
+    out.mkdir()
+    cfg = make_cfg(output_dir=out, scan_interval_seconds=480)
+    report = ScanReport(
+        scanned_at=datetime(2026, 11, 30, 21, 50, tzinfo=ZoneInfo("Asia/Hong_Kong")),
+        timezone="Asia/Hong_Kong",
+        quotes_in=2,
+        quotes_used=2,
+        skipped=[],
+        findings=[],
+        groups=[],
+        fetch_errors=[],
+    )
+    monkeypatch.setattr(cli, "load_app", lambda path: (cfg, object()))
+    monkeypatch.setattr(cli, "make_strategy", lambda _cfg: object())
+    monkeypatch.setattr(cli, "run_scan", lambda _cfg, _table, _strategy: (object(), report))
+    saved: list = []
+    monkeypatch.setattr(cli, "save_json", lambda dest, payload: saved.append(dest))
+    calls: list[str] = []
+    monkeypatch.setattr(cli, "echo", lambda message, **kwargs: calls.append(message))
+    monkeypatch.setattr(cli, "emit_scan_alerts", lambda cfg, report, **kwargs: (calls.append("本轮没有预警") or False))
+
+    rc = cli.cmd_scan(Namespace(config="config.yaml", interval=None, loop=False))
+    assert rc == 0
+    assert calls[0].startswith("扫描开始 ")
+    assert "Asia/Hong_Kong" in calls[0]
+    assert calls[1] == "本轮没有预警"
+    assert calls[2].startswith("扫描结束 耗时 ")
+    assert "报价 2 条 没有预警 拉价错误 0" in calls[2]
+    assert "秒" in calls[2]

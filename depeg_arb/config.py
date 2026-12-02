@@ -224,7 +224,7 @@ def resolve_alert_skip_ids(cfg: "AppConfig") -> frozenset[str]:
 class AppConfig:
     timezone: str = DEFAULT_TZ
     scan_interval_seconds: int = 900
-    stale_after_seconds: int = 180
+    stale_after_seconds: int = 180  # ignored: scan no longer drops quotes by quote time
     min_quote_volume_24h_usd: float = 0.0  # per-quote thin filter; 0 = off (admission uses total floor)
     min_liquidity_usd: float = 20_000.0
     default_threshold_bps: float = 1000.0  # 10%
@@ -270,6 +270,19 @@ class AppConfig:
     paprika_enabled: bool = True  # mapping identity; official keyless public API
     paprika_base: str = COINPAPRIKA_BASE
     stablecoin_monitor: "StablecoinMonitorConfig" = field(default_factory=lambda: StablecoinMonitorConfig())
+    webhook_url: str = ""
+    webhook_secret_file: Optional[Path] = None
+    webhook_timeout_seconds: float = 15.0
+    webhook_https_proxy: str = ""
+    email_host: str = ""
+    email_port: int = 465
+    email_user: str = ""
+    email_sender: str = ""
+    email_password_file: Optional[Path] = None
+    email_recipient: str = "liaozhijie3@outlook.com"
+    email_retry_times: int = 3
+    email_retry_sleep_seconds: float = 2.0
+    alerted_ledger_path: Path = Path("data/alerted.yaml")
     raw: dict[str, Any] = field(default_factory=dict)
 
     def threshold_for(self, canonical_id: str) -> float:
@@ -508,5 +521,57 @@ def load_config(path: str | Path) -> AppConfig:
             or 10
         ),
         stablecoin_monitor=_load_stablecoin_monitor(raw.get("stablecoin_monitor") or raw.get("stable_depeg") or {}),
+        webhook_url=str((raw.get("webhook") or {}).get("url") or "").strip(),
+        webhook_secret_file=(
+            rel((raw.get("webhook") or {}).get("secret_file"), str((raw.get("webhook") or {}).get("secret_file") or ""))
+            if str((raw.get("webhook") or {}).get("secret_file") or "").strip()
+            else None
+        ),
+        webhook_timeout_seconds=float(
+            (raw.get("webhook") or {}).get("timeout_seconds")
+            if (raw.get("webhook") or {}).get("timeout_seconds") is not None
+            and str((raw.get("webhook") or {}).get("timeout_seconds")) != ""
+            else 15
+        ),
+        webhook_https_proxy=str((raw.get("webhook") or {}).get("https_proxy") or "").strip(),
+        email_host=str((raw.get("email") or {}).get("host") or "").strip(),
+        email_port=int(
+            (raw.get("email") or {}).get("port")
+            if (raw.get("email") or {}).get("port") is not None
+            and str((raw.get("email") or {}).get("port")) != ""
+            else 465
+        ),
+        email_user=str(
+            (raw.get("email") or {}).get("user")
+            or (raw.get("email") or {}).get("sender")
+            or ""
+        ).strip(),
+        email_sender=str(
+            (raw.get("email") or {}).get("sender")
+            or (raw.get("email") or {}).get("user")
+            or ""
+        ).strip(),
+        email_password_file=(
+            rel((raw.get("email") or {}).get("password_file"), str((raw.get("email") or {}).get("password_file") or ""))
+            if str((raw.get("email") or {}).get("password_file") or "").strip()
+            else None
+        ),
+        email_recipient=(
+            str((raw.get("email") or {}).get("recipient") or "liaozhijie3@outlook.com").strip()
+            or "liaozhijie3@outlook.com"
+        ),
+        email_retry_times=int(
+            (raw.get("email") or {}).get("retry_times")
+            if (raw.get("email") or {}).get("retry_times") is not None
+            and str((raw.get("email") or {}).get("retry_times")) != ""
+            else 3
+        ),
+        email_retry_sleep_seconds=float(
+            (raw.get("email") or {}).get("retry_sleep_seconds")
+            if (raw.get("email") or {}).get("retry_sleep_seconds") is not None
+            and str((raw.get("email") or {}).get("retry_sleep_seconds")) != ""
+            else 2
+        ),
+        alerted_ledger_path=rel(raw.get("alerted_ledger"), "data/alerted.yaml"),
         raw=raw,
     )

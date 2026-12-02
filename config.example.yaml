@@ -5,6 +5,24 @@ timezone: Asia/Hong_Kong
 scan_interval_seconds: 900   # 15 分钟
 output_dir: data
 
+# 预警通知：仅在本轮有新的（12 小时内未发出过的）预警时发送邮件并 POST webhook。
+# 真实 url / 邮箱账号 / 密钥只放在本地 config.yaml 与 password_file / secret_file 指向的文件中，切勿提交。
+# webhook:
+#   url: ""
+#   secret_file: .secrets/depeg_webhook_secret
+#   timeout_seconds: 15
+#   https_proxy: ""   # 可选；直连 webhook 主机 TLS 失败时使用，不要提交带账号的代理 URL
+# email:
+#   host: smtp.qq.com
+#   port: 465
+#   user: ""
+#   sender: ""
+#   password_file: .secrets/qq_smtp_pass
+#   recipient: liaozhijie3@outlook.com
+#   retry_times: 3
+#   retry_sleep_seconds: 2
+# alerted_ledger: data/alerted.yaml
+
 # 重要运行日志（轮转文件，时间戳为 Asia/Hong_Kong UTC+8）。不会写入 API key / 中继 token / 带账号的代理 URL。
 logging:
   path: logs/depeg_arb.log
@@ -12,6 +30,7 @@ logging:
   backup_count: 5
 
 quotes:
+  # 已不再按报价时间过滤；保留该键只为兼容旧配置，扫描会忽略。
   stale_after_seconds: 180
   # 单笔报价过薄过滤；0 表示关闭（准入用的是下面的全平台总成交额门槛）
   min_volume_24h_usd: 0

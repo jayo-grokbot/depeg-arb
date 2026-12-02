@@ -15,7 +15,7 @@ from .models import jsonable
 from .pipeline import fetch_once, load_app, make_strategy, run_scan, run_update_mappings, save_json
 from .probe import run_probe
 from .logutil import echo, log_event, quiet_scan_logs, setup_from_config, setup_logging
-from .scan.alerts import print_report
+from .scan.alerted import emit_scan_alerts
 
 
 def _now_label(tz_name: str = DEFAULT_TZ) -> str:
@@ -160,9 +160,19 @@ def cmd_scan(args) -> int:
     loop = bool(args.loop)
 
     def once() -> int:
+        started = time.perf_counter()
+        started_at = datetime.now(ZoneInfo(cfg.timezone))
+        echo(f"扫描开始 {started_at.strftime('%Y-%m-%d %H:%M:%S')} {cfg.timezone}")
         with quiet_scan_logs():
             result, report = run_scan(cfg, table, strategy)
-        print_report(report)
+        emitted = emit_scan_alerts(cfg, report)
+        elapsed = time.perf_counter() - started
+        n_errors = len(report.fetch_errors or [])
+        status = "有预警" if emitted else "没有预警"
+        echo(
+            f"扫描结束 耗时 {elapsed:.1f} 秒 报价 {report.quotes_used} 条 "
+            f"{status} 拉价错误 {n_errors}"
+        )
         dest = cfg.output_dir / f"scan_{_now_label(cfg.timezone)}.json"
         save_json(dest, report.to_dict())
         save_json(cfg.output_dir / "last_scan.json", report.to_dict())

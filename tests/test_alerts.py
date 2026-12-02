@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -14,6 +15,24 @@ def _used(quotes, cfg=None):
     cfg = cfg or make_cfg()
     used, _ = normalize_quotes(quotes, cfg, NOW)
     return used, cfg
+
+
+def _assert_price_line(text: str, venue: str, symbol: str, market: str, price) -> str:
+    """Return the matching price line; fields may be column-padded."""
+    pattern = (
+        rf"^\s*{re.escape(venue)}\s+{re.escape(symbol)}\s+{re.escape(market)}\s+"
+        rf"\${re.escape(str(price))}\s*$"
+    )
+    for line in text.splitlines():
+        if re.search(pattern, line):
+            return line
+    raise AssertionError(f"missing price line: {venue} {symbol} {market} ${price}\n-----\n{text}")
+
+
+def _assert_no_price_kind_tags(text: str) -> None:
+    lowered = text.lower()
+    for tag in ("(last)", "(bid)", "(ask)", "(mid)", "(aggregate)", "(mark)"):
+        assert tag not in lowered, f"unexpected price-kind tag {tag} in\n{text}"
 
 
 def test_no_alert_when_only_one_venue():
@@ -64,20 +83,21 @@ def test_just_under_10_percent_no_alert():
     assert [f for f in findings if f.alert_class == AlertClass.DEPEG] == []
 
 
-def test_stale_excluded_before_compare():
+def test_old_quote_timestamp_still_compared():
     cfg = make_cfg(stale_after_seconds=60)
     quotes = [
         q("binance", "BTC/USDT", 100, now=NOW, age_seconds=0),
         q("okx", "BTC-USDT", 130, now=NOW, age_seconds=0),
-        q("gate", "BTC/USDT", 100, now=NOW, age_seconds=999),  # stale, would have kept median at 100
+        q("gate", "BTC/USDT", 100, now=NOW, age_seconds=999),
     ]
     report = scan_quotes(quotes, cfg, now=NOW)
-    # gate skipped as stale; binance vs okx: 130 vs 100 = 30% -> alert
-    assert any(s["reason"] == "stale" and s["venue"] == "gate" for s in report.skipped)
+    assert not any(s.get("reason") == "stale" for s in report.skipped)
+    used_venues = {m["venue"] for g in report.groups for m in g.get("members") or []}
+    assert {"binance", "okx", "gate"} <= used_venues
     depegs = tradable_depegs(report)
     assert depegs
     venues = {f.outlier.quote.venue for f in depegs}
-    assert "gate" not in venues
+    assert "okx" in venues
 
 
 def test_spot_vs_perp_deviation_is_depeg_not_basis():
@@ -205,8 +225,8 @@ def test_venue_attributed_coingecko_fill_is_ignored():
     block = format_scan_report(report)
     assert "DEPEG" not in block
     assert "非可交易填补" not in block
-    assert block == ""
-    assert "本轮无预警" not in block
+    assert block == "本轮没有预警"
+    assert "======== 扫描预警" not in block
 
 
 def test_only_one_tradable_quote_after_ignoring_fills_does_not_alert():
@@ -242,15 +262,18 @@ def test_scan_report_lists_every_group_member_price():
     report = scan_quotes(quotes, cfg, now=NOW)
     block = format_scan_report(report)
     assert block.count("======== 扫描预警") == 1
-    assert "本组对比价格:" in block
+    assert "本组对比价格:" not in block
     # Only official tradable members enter the group; the Bybit CoinGecko fill does not.
-    assert "binance BTC/USDT spot  $100" in block
-    assert "okx BTC-USDT spot  $100" in block
-    assert "gate BTC/USDT spot  $120" in block
-    assert "bybit BTC/USDT spot  $130" not in block
+    gate_line = _assert_price_line(block, "gate", "BTC/USDT", "spot", 120)
+    binance_line = _assert_price_line(block, "binance", "BTC/USDT", "spot", 100)
+    okx_line = _assert_price_line(block, "okx", "BTC-USDT", "spot", 100)
+    assert block.index(gate_line) < block.index(binance_line)
+    assert block.index(gate_line) < block.index(okx_line)
+    assert "bybit" not in block or "$130" not in block
     assert "非可交易填补" not in block
     assert "CoinGecko" not in block
     assert "coingecko" not in block.lower()
+    _assert_no_price_kind_tags(block)
     # names-only peer line is not a substitute for prices
     assert "对照平台: binance:BTC/USDT, okx:BTC-USDT" not in block
     text = format_alert(
@@ -258,11 +281,14 @@ def test_scan_report_lists_every_group_member_price():
         report.scanned_at,
         report.timezone,
     )
-    assert "本组对比价格:" in text
-    assert "binance BTC/USDT spot  $100" in text
-    assert "okx BTC-USDT spot  $100" in text
-    assert "gate BTC/USDT spot  $120" in text
-    assert "bybit BTC/USDT spot  $130" not in text
+    assert "本组对比价格:" not in text
+    gate_alert = _assert_price_line(text, "gate", "BTC/USDT", "spot", 120)
+    binance_alert = _assert_price_line(text, "binance", "BTC/USDT", "spot", 100)
+    okx_alert = _assert_price_line(text, "okx", "BTC-USDT", "spot", 100)
+    assert text.index(gate_alert) < text.index(binance_alert)
+    assert text.index(gate_alert) < text.index(okx_alert)
+    assert "bybit" not in text or "$130" not in text
+    _assert_no_price_kind_tags(text)
     assert "非可交易填补" not in text
     assert "CoinGecko" not in text
     assert "coingecko" not in text.lower()
@@ -282,7 +308,7 @@ def test_fetch_errors_are_printed_and_do_not_create_fills():
     )
     assert report.findings == []
     block = format_scan_report(report)
-    assert "本轮无预警" not in block
+    assert "本轮没有预警" in block
     assert "======== 扫描预警" not in block
     assert "报价 " not in block
     assert "无法从官方接口获取价格" in block
@@ -318,10 +344,13 @@ def test_print_format_contains_timezone_and_percent():
     assert block.count("【asset:btc】") == 1
     assert block.count("======== 扫描预警") == 1
     # every compared venue/pair price is listed once under the token
-    assert "本组对比价格:" in block
-    assert "binance BTC/USDT spot  $100" in block
-    assert "okx BTC-USDT spot  $100" in block
-    assert "gate BTC/USDT spot  $120" in block
+    assert "本组对比价格:" not in block
+    gate_line = _assert_price_line(block, "gate", "BTC/USDT", "spot", 120)
+    binance_line = _assert_price_line(block, "binance", "BTC/USDT", "spot", 100)
+    okx_line = _assert_price_line(block, "okx", "BTC-USDT", "spot", 100)
+    assert block.index(gate_line) < block.index(binance_line)
+    assert block.index(gate_line) < block.index(okx_line)
+    _assert_no_price_kind_tags(block)
 
 
 def test_print_report_merges_depeg_and_reference_under_one_token():
@@ -339,12 +368,13 @@ def test_print_report_merges_depeg_and_reference_under_one_token():
     block = format_scan_report(report)
     assert block.count("【asset:btc】") == 1
     assert "DEPEG" in block and "REFERENCE" in block
-    gate_idx = block.index("gate BTC/USDT")
+    gate_line = _assert_price_line(block, "gate", "BTC/USDT", "spot", 120)
+    gate_idx = block.index(gate_line)
     depeg_idx = block.index("DEPEG", gate_idx)
     ref_idx = block.index("REFERENCE")
     assert gate_idx < depeg_idx
     assert "REFERENCE" in block
-    assert "本轮无预警" not in block
+    assert "本轮没有预警" not in block
     # print_report emits the whole block once
     calls: list[str] = []
 
@@ -374,18 +404,19 @@ def test_print_report_groups_usdt_and_usdc_under_same_token():
     report = scan_quotes(quotes, cfg, now=NOW)
     block = format_scan_report(report)
     assert block.count("【asset:btc】") == 1
-    assert "binance BTC/USDT" in block
-    assert "binance BTC/USDC" in block
+    _assert_price_line(block, "binance", "BTC/USDT", "spot", 120)
+    _assert_price_line(block, "binance", "BTC/USDC", "spot", 121)
+    _assert_no_price_kind_tags(block)
 
 
-def test_print_report_silent_when_no_alerts():
+def test_print_report_says_no_alerts_when_none():
     quotes = [
         q("binance", "BTC/USDT", 100, now=NOW),
         q("okx", "BTC-USDT", 101, now=NOW),
     ]
     cfg = make_cfg()
     report = scan_quotes(quotes, cfg, now=NOW)
-    assert format_scan_report(report) == ""
+    assert format_scan_report(report) == "本轮没有预警"
     calls: list[str] = []
 
     import depeg_arb.scan.alerts as alerts_mod
@@ -395,11 +426,11 @@ def test_print_report_silent_when_no_alerts():
         out = print_report(report)
     finally:
         alerts_mod.echo = orig
-    assert out == []
-    assert calls == []
+    assert out == ["本轮没有预警"]
+    assert calls == ["本轮没有预警"]
 
 
-def test_print_report_prints_fetch_errors_without_heartbeat():
+def test_print_report_prints_fetch_errors_and_no_alert_line():
     quotes = [
         q("binance", "BTC/USDT", 100, now=NOW),
         q("okx", "BTC-USDT", 101, now=NOW),
@@ -408,7 +439,7 @@ def test_print_report_prints_fetch_errors_without_heartbeat():
     report = scan_quotes(quotes, cfg, now=NOW)
     report.fetch_errors = [{"venue": "bybit", "error": "geo", "status": 403}]
     block = format_scan_report(report)
-    assert "本轮无预警" not in block
+    assert "本轮没有预警" in block
     assert "======== 扫描预警" not in block
     assert "报价 " not in block
     assert "无法从官方接口获取价格" in block
@@ -425,7 +456,7 @@ def test_print_report_prints_fetch_errors_without_heartbeat():
         alerts_mod.echo = orig
     assert len(calls) == 1
     assert out == [block]
-    assert "本轮无预警" not in calls[0]
+    assert "本轮没有预警" in calls[0]
     assert "bybit" in calls[0]
 
 
@@ -470,18 +501,24 @@ def test_onchain_multi_mapping_quotes_all_compared():
     peer_syms = {p.quote.venue_symbol for p in bsc.peers}
     assert peer_syms == {"LINK-USDT", "LINK/USDC@ethereum"}
     text = format_alert(bsc, NOW, "Asia/Hong_Kong")
-    assert "LINK/USDT@bsc" in text
-    assert "LINK/USDC@ethereum" in text
-    assert "okx LINK-USDT" in text
+    bsc_alert = _assert_price_line(text, "uniswap", "LINK/USDT@bsc", "spot", 130)
+    eth_alert = _assert_price_line(text, "uniswap", "LINK/USDC@ethereum", "spot", 100)
+    okx_alert = _assert_price_line(text, "okx", "LINK-USDT", "spot", 100)
+    assert text.index(bsc_alert) < text.index(eth_alert)
+    assert text.index(bsc_alert) < text.index(okx_alert)
+    _assert_no_price_kind_tags(text)
     report = scan_quotes(quotes, cfg, now=NOW)
     report_text = format_scan_report(report)
     assert "LINK/USDT@bsc" in report_text
     assert "LINK/USDC@ethereum" in report_text
     # Same venue must not collapse the two chain mappings into one member.
-    assert "本组对比价格:" in report_text
-    group_block = report_text.split("本组对比价格:")[1].split("  uniswap LINK/USDT@bsc")[0]
-    assert "uniswap LINK/USDC@ethereum" in group_block
-    assert "uniswap LINK/USDT@bsc" in report_text.split("本组对比价格:")[1]
+    assert "本组对比价格:" not in report_text
+    bsc_line = _assert_price_line(report_text, "uniswap", "LINK/USDT@bsc", "spot", 130)
+    eth_line = _assert_price_line(report_text, "uniswap", "LINK/USDC@ethereum", "spot", 100)
+    okx_line = _assert_price_line(report_text, "okx", "LINK-USDT", "spot", 100)
+    assert report_text.index(bsc_line) < report_text.index(eth_line)
+    assert report_text.index(bsc_line) < report_text.index(okx_line)
+    _assert_no_price_kind_tags(report_text)
     from depeg_arb.scan.alerts import _group_members_from_findings
     members = _group_members_from_findings(list(report.findings))
     assert {m.quote.venue_symbol for m in members} == {"LINK-USDT", "LINK/USDC@ethereum", "LINK/USDT@bsc"}

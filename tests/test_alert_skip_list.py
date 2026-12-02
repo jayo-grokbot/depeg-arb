@@ -90,7 +90,7 @@ def test_skip_list_does_not_drop_unlisted_same_ticker():
     assert "已省略" not in block
 
 
-def test_all_alerts_skipped_prints_nothing():
+def test_all_alerts_skipped_prints_no_alert_line():
     quotes = [
         q("binance", "KOR/USDT", 100, now=NOW, canonical_id="asset:kor-protocol", base="KOR"),
         q("okx", "KOR-USDT", 130, now=NOW, canonical_id="asset:kor-protocol", base="KOR"),
@@ -99,8 +99,7 @@ def test_all_alerts_skipped_prints_nothing():
     report = scan_quotes(quotes, cfg, now=NOW)
     assert tradable_depegs(report)
     block = format_scan_report(report)
-    assert block == ""
-    assert "本轮无预警" not in block
+    assert block == "本轮没有预警"
     assert "【asset:kor-protocol】" not in block
     assert "已省略" not in block
     # Findings stay in the JSON/report object.

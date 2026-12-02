@@ -54,7 +54,7 @@ from __future__ import annotations
 from typing import Any, Iterable, Optional
 
 from ..config import CURVE_OFFICIAL_BASES, DEXSCREENER_OFFICIAL_BASES, VenueConfig
-from ..http_util import HttpError
+from ..http_util import HttpError, call_with_transient_retry
 from ..models import MarketType, PriceKind, PriceQuote, VenueInstrument, normalize_address, normalize_chain, utcnow
 from .common import RestClient, dec, quote_from_parts
 
@@ -172,12 +172,24 @@ def quote_from_dex_pair(
     liq = pair.get("liquidity") or {}
     liq_usd = dec(liq.get("usd")) if isinstance(liq, dict) else None
     now = utcnow()
+    # Robinhood 股票在 mappings 里计价币仍是 USDG（池子本身是 TOKEN/USDG，写表时保持原样）。
+    # 但这里的 price 来自 DexScreener 的 priceUsd，已经是美元，不是「1 USDG 值多少」。
+    # 若继续把 quote_native 标成 USDG，normalize 会因 USDG 不在 stable_quotes 而丢掉报价
+    #（unsupported_quote:USDG），Robinhood 就进不了比价。
+    # 不能靠把 USDG 加进 stable_quotes 来修：价格已经是美元，一旦 USDG 汇率不是 1，
+    # 会被再乘一次，造成假脱锚。因此仅对 Robinhood，比价前把这条报价的计价币改标为 USD。
+    is_robinhood = (
+        chain == "robinhood"
+        or (inst.chain or "").lower() == "robinhood"
+        or "@robinhood" in (inst.venue_symbol or "").lower()
+    )
+    quote_native = "USD" if is_robinhood else (inst.quote_native or "USD")
     return PriceQuote(
         venue=venue,
         venue_symbol=inst.venue_symbol or f"{base.get('symbol')}/{quote.get('symbol')}",
         market_type=MarketType.SPOT,
         base_native=inst.base_native or str(base.get("symbol") or ""),
-        quote_native=inst.quote_native or "USD",
+        quote_native=quote_native,
         price=price_usd,
         price_kind=PriceKind.LAST,
         fetched_at=now,
@@ -253,7 +265,7 @@ class UniswapAdapter:
                     addrs.append(addr)
                     seen.add(addr)
             try:
-                pairs, endpoint = self.index.tokens(chain, addrs)
+                pairs, endpoint = call_with_transient_retry(lambda: self.index.tokens(chain, addrs))
             except HttpError as exc:
                 self.last_errors.append({"market": "spot", "chain": chain, "error": str(exc), "status": getattr(exc, "status", None)})
                 continue
@@ -314,7 +326,9 @@ class RaydiumAdapter:
         # Official mint price is batch via comma-separated mints. Chunk to be polite.
         for group in _chunks(mints, 50):
             try:
-                res = self.client.get(self.bases, "/mint/price", params={"mints": ",".join(group)})
+                res = call_with_transient_retry(
+                    lambda g=group: self.client.get(self.bases, "/mint/price", params={"mints": ",".join(g)})
+                )
                 data = res.data
                 payload = data.get("data") if isinstance(data, dict) else data
                 if isinstance(payload, dict):
@@ -327,7 +341,7 @@ class RaydiumAdapter:
         ds_pairs: list[dict[str, Any]] = []
         ds_endpoint = None
         try:
-            ds_pairs, ds_endpoint = self.index.tokens("solana", mints)
+            ds_pairs, ds_endpoint = call_with_transient_retry(lambda: self.index.tokens("solana", mints))
         except HttpError as exc:
             self.last_errors.append({"market": "spot", "source": "dexscreener", "error": str(exc), "status": getattr(exc, "status", None)})
 
@@ -435,7 +449,7 @@ class PancakeSwapAdapter:
                     addrs.append(addr)
                     seen.add(addr)
             try:
-                pairs, endpoint = self.index.tokens(chain, addrs)
+                pairs, endpoint = call_with_transient_retry(lambda: self.index.tokens(chain, addrs))
             except HttpError as exc:
                 self.last_errors.append({"market": "spot", "chain": chain, "error": str(exc), "status": getattr(exc, "status", None)})
                 continue
@@ -505,7 +519,9 @@ class CurveAdapter:
             official_endpoint: Optional[str] = None
             for addr in addrs:
                 try:
-                    px, endpoint = self._official_usd_price(chain, addr)
+                    px, endpoint = call_with_transient_retry(
+                        lambda c=chain, a=addr: self._official_usd_price(c, a)
+                    )
                     official_endpoint = endpoint or official_endpoint
                     if px is not None:
                         official[addr] = px
@@ -523,7 +539,7 @@ class CurveAdapter:
             ds_pairs: list[dict[str, Any]] = []
             ds_endpoint = None
             try:
-                ds_pairs, ds_endpoint = self.index.tokens(chain, addrs)
+                ds_pairs, ds_endpoint = call_with_transient_retry(lambda: self.index.tokens(chain, addrs))
             except HttpError as exc:
                 self.last_errors.append({"market": "spot", "chain": chain, "source": "dexscreener", "error": str(exc), "status": getattr(exc, "status", None)})
             by_token: dict[str, list[dict[str, Any]]] = {}

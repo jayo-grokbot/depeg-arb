@@ -5,14 +5,87 @@ Only the caller-supplied base URLs are tried. This module never invents hosts.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, Callable, Optional, TypeVar
 from urllib.parse import urljoin
 
 import requests
 
 
 GEO_STATUS_CODES = {451}
+
+# Short retries on the same official URL for flaky TLS/network (no HTTP status).
+# Do not use these for HTTP 4xx/5xx / 429 — those fall through to the next base.
+OFFICIAL_TRANSPORT_ATTEMPTS = 3  # first try + 2 short retries
+OFFICIAL_TRANSPORT_SLEEP_SECONDS = 0.3
+
+_TRANSIENT_TRANSPORT_MARKERS = (
+    "WRONG_VERSION_NUMBER",
+    "SSLEOFError",
+    "SSLError",
+    "SSL:",
+    "ConnectionReset",
+    "Connection reset",
+    "Connection aborted",
+    "ConnectionError",
+    "ConnectTimeout",
+    "ReadTimeout",
+    "Read timed out",
+    "timed out",
+    "Timeout",
+    "Max retries exceeded",
+    "Failed to establish a new connection",
+    "Remote end closed connection",
+)
+
+
+def is_transient_transport_error(exc: BaseException) -> bool:
+    """True for flaky TLS/network failures that carry no HTTP status.
+
+    HTTP 4xx/5xx (including 429) are never treated as transient here.
+    """
+    status = getattr(exc, "status", None)
+    if status is not None:
+        return False
+    if isinstance(exc, requests.Timeout):
+        return True
+    if isinstance(exc, requests.ConnectionError):
+        return True
+    text = f"{type(exc).__name__}: {exc}"
+    return any(m in text for m in _TRANSIENT_TRANSPORT_MARKERS)
+
+
+T = TypeVar("T")
+
+# Adapter/batch-level: a couple of extra attempts on a failed chain or batch
+# after http_util's per-URL short retries have already been applied.
+TRANSIENT_BATCH_EXTRA_ATTEMPTS = 2
+TRANSIENT_BATCH_SLEEP_SECONDS = 0.3
+
+
+def call_with_transient_retry(
+    fn: Callable[[], T],
+    *,
+    extra_attempts: int = TRANSIENT_BATCH_EXTRA_ATTEMPTS,
+    sleep_seconds: float = TRANSIENT_BATCH_SLEEP_SECONDS,
+) -> T:
+    """Retry fn on transient TLS/network errors (no HTTP status).
+
+    HTTP 4xx/5xx, including 429, are raised immediately and not retried here.
+    """
+    attempts = 1 + max(0, int(extra_attempts))
+    last: Optional[BaseException] = None
+    for i in range(1, attempts + 1):
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            if not is_transient_transport_error(exc) or i >= attempts:
+                raise
+            time.sleep(sleep_seconds)
+    assert last is not None
+    raise last
 
 
 class HttpError(RuntimeError):
@@ -173,16 +246,23 @@ def _request(
             raise last_relay_err if isinstance(last_relay_err, HttpError) else HttpError(str(last_relay_err))
     for base in bases:
         url = urljoin(base.rstrip("/") + "/", path.lstrip("/"))
-        try:
-            resp = sess.request(
-                method,
-                url,
-                params=params,
-                json=json_body,
-                headers=headers,
-                proxies=proxies,
-                timeout=timeout,
-            )
+        for attempt in range(1, OFFICIAL_TRANSPORT_ATTEMPTS + 1):
+            try:
+                resp = sess.request(
+                    method,
+                    url,
+                    params=params,
+                    json=json_body,
+                    headers=headers,
+                    proxies=proxies,
+                    timeout=timeout,
+                )
+            except requests.RequestException as exc:
+                last_error = HttpError(f"Request failed {url}: {exc}", url=url)
+                if is_transient_transport_error(exc) and attempt < OFFICIAL_TRANSPORT_ATTEMPTS:
+                    time.sleep(OFFICIAL_TRANSPORT_SLEEP_SECONDS)
+                    continue
+                break
             body = resp.text or ""
             if looks_like_geo_block(resp.status_code, body):
                 last_error = GeoRestrictedError(
@@ -191,7 +271,7 @@ def _request(
                     url=url,
                     body=body[:500],
                 )
-                continue
+                break
             if resp.status_code >= 400:
                 last_error = HttpError(
                     f"HTTP {resp.status_code} from {url}: {body[:300]}",
@@ -199,18 +279,14 @@ def _request(
                     url=url,
                     body=body[:500],
                 )
-                if resp.status_code >= 500 or resp.status_code in {429, 403, 404, 408}:
-                    continue
-                continue
+                # HTTP errors (incl. 429/4xx/5xx): try next base, no short TLS retry.
+                break
             try:
                 data = resp.json()
             except ValueError as exc:
                 last_error = HttpError(f"Invalid JSON from {url}: {exc}", status=resp.status_code, url=url, body=body[:300])
-                continue
+                break
             return HttpResult(data=data, url=str(resp.url), status=resp.status_code, endpoint_used=base, body_preview=body[:200])
-        except requests.RequestException as exc:
-            last_error = HttpError(f"Request failed {url}: {exc}", url=url)
-            continue
     if relay_url and mode != "always":
         for base in bases:
             target = urljoin(base.rstrip("/") + "/", path.lstrip("/"))

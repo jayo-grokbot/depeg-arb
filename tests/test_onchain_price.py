@@ -178,3 +178,55 @@ def test_uniswap_fetch_quotes_emits_both_usdt_and_usdc_mappings():
     assert by_sym["WETH/USDT@ethereum"].pair_address == "0xusdt"
     assert by_sym["WETH/USDC@ethereum"].price == Decimal("10")
     assert by_sym["WETH/USDT@ethereum"].price == Decimal("11")
+
+
+
+def test_robinhood_quote_native_relabeled_usd_for_comparison():
+    """Robinhood mappings keep USDG, but the DexScreener price is already USD."""
+    from datetime import datetime, timezone
+    from depeg_arb.config import AppConfig
+    from depeg_arb.normalize import normalize_quotes
+
+    inst = VenueInstrument(
+        venue="uniswap",
+        venue_symbol="NVDA/USDG@robinhood",
+        market_type=MarketType.SPOT,
+        base_native="NVDA",
+        quote_native="USDG",
+        chain="robinhood",
+        contract="0xnvda",
+    )
+    pair = {
+        "chainId": "robinhood",
+        "dexId": "uniswap",
+        "pairAddress": "0xrh",
+        "priceUsd": "152.20",
+        "priceNative": "152.20",
+        "baseToken": {"address": "0xnvda", "symbol": "NVDA"},
+        "quoteToken": {"address": "0xusdg", "symbol": "USDG"},
+        "volume": {"h24": 100000},
+        "liquidity": {"usd": 200000},
+    }
+    q = quote_from_dex_pair(pair, venue="uniswap", inst=inst, notes=["t"], endpoint_used="x")
+    assert q.price == Decimal("152.20")
+    assert q.quote_native == "USD"
+    assert q.venue_symbol == "NVDA/USDG@robinhood"
+    assert q.chain == "robinhood"
+
+    # Non-Robinhood Uniswap quotes must still keep the mapping quote currency.
+    eth = quote_from_dex_pair(PAIR, venue="uniswap", inst=VenueInstrument(
+        venue="uniswap",
+        venue_symbol="WETH/USDC@ethereum",
+        market_type=MarketType.SPOT,
+        base_native="WETH",
+        quote_native="USDC",
+        chain="ethereum",
+        contract=WETH,
+    ), notes=["t"], endpoint_used="x")
+    assert eth.quote_native == "USDC"
+
+    used, skipped = normalize_quotes([q], AppConfig(min_liquidity_usd=0), datetime.now(timezone.utc))
+    assert skipped == []
+    assert len(used) == 1
+    assert used[0].price_usd == Decimal("152.20")
+    assert used[0].skip_reason is None

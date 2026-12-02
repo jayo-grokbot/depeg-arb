@@ -210,12 +210,12 @@ Uniswap、Raydium、Curve、PancakeSwap **不会**单独发现或准入新的 ca
 - 每个纳入对比的报价的美元价，对照**同组其它对照报价的中位数**（leave-one-out）。
 - `|价格 - 中位数| / 中位数 ≥ 10%`（1000 bps，可按资产覆盖）则 `print` 预警，类别为 `DEPEG`。
 - `compare_spot_vs_perp` 已弃用并忽略（配置里保留该键以免旧文件报错）。`compare_family`（WETH vs ETH 等）默认仍关闭。
-- 过期（默认 180 秒）或过薄的报价先剔除。
+- 本轮拉到的报价不再按时间剔除；过薄的报价仍会先剔除。
 - 扫描和拉价**不再**用 CoinGecko 价格填补缺失场所，也不会把币种级 CoinGecko 聚合价加入同一组 10% `DEPEG` 对照。某所官方价格拿不到时，打印明确错误，并只用已拿到的可成交报价继续比较。
 - 聚合/指数价标记 `tradable=false`。手动打开 `include_aggregate_as_reference` 后，非 CoinGecko 的聚合价只出 `REFERENCE`；CoinGecko 报价即使出现在输入里也会被忽略。
 - 稳定币计价默认按 **1 USD**（文档化假设），除非同一次快照里有对 USD 的报价。
 
-每次扫描结束后，所有预警合并成**一条**报告（stdout 与日志各记一整块），按 `canonical_id` 分组。同一报价上的 DEPEG 与 REFERENCE 列在该代币下，而不是两条独立警报。有 DEPEG 时，该代币下会先列出**本组每一个对照成员**的场所、交易对、市场类型和美元价，而不是只写离群点和中位数、或只写对照平台名称。没有预警且没有拉价失败时，扫描循环保持安静，不再打印心跳或报价计数。若有场所拉价失败，会打印明确错误并说明不会用 CoinGecko 填补。临时跳过名单在 `fixtures/alert_skip_list.yaml`（`depeg.alert_skip_list`），按 `canonical_id` / `coingecko_id` 标识代币，只从最终预警文案里省略，扫描 JSON 仍保留。明细 JSON（`scan_*.json`、`last_scan.json`）仍按条保存，结构不变。
+每次扫描结束后，所有预警合并成**一条**报告（stdout 与日志各记一整块），按 `canonical_id` 分组。同一报价上的 DEPEG 与 REFERENCE 列在该代币下，而不是两条独立警报。有 DEPEG 时，该代币下会先列出**本组每一个对照成员**的场所、交易对、市场类型和美元价，而不是只写离群点和中位数、或只写对照平台名称。没有预警且没有拉价失败时，扫描循环保持安静，不再打印心跳或报价计数。若有场所拉价失败，会打印明确错误并说明不会用 CoinGecko 填补。临时跳过名单在 `fixtures/alert_skip_list.yaml`（`depeg.alert_skip_list`），按 `canonical_id` / `coingecko_id` 标识代币，只从最终预警文案里省略，扫描 JSON 仍保留。同一 `canonical_id`（`asset:…` 或 `list:…`）在 12 小时内只发出一次：已发出的身份写入 `data/alerted.yaml`（`alerted_ledger`），下次扫描先删除超过 12 小时的记录，再跳过台账里仍有效的身份；跳过时不会刷新写入时间。留下的新预警合并成一条后先写入台账，再打印；若配置了 `email.host`，再以标题「脱锚预警」把同一段预警正文发到 `email.recipient`（密码只放在 `email.password_file`，不要提交）；若配置了 `webhook.url`，再 POST 到该地址（密钥放在 `webhook.secret_file`，不要提交）。邮件或 webhook 失败不会回滚台账，也不会跳过另一方。明细 JSON（`scan_*.json`、`last_scan.json`）仍按条保存全部发现，包括跳过名单和 12 小时抑制的条目，结构不变。
 
 示例（测试夹具，不是实盘伪造脱锚）：
 
@@ -399,7 +399,7 @@ pytest                 # 离线单元测试，不访问网络
 python -m depeg_arb probe   # 实盘探测每个场所
 ```
 
-离线测试覆盖：映射表读写、成交额准入与跌破门槛、审核队列 vs 自动合并、复核队列的同一 30 日成交额过滤（过门槛保留、等于或低于门槛以及无历史不进入复核）、币安 `TRADIFI_PERPETUAL` 按永续上市而交割期货仍排除、批量跳过未上架符号、10% 偏离与「仅一所 / 过期报价 / 现货与永续及股票统一对比 / 交割期货不计入」边界、USD 折算、中继白名单拒绝非官方主机、稳定币脱锚监控（计价过滤、United Stables 识别、10 日成交额门槛、5% 对 1 美元与 10% 相对偏离、与总扫描警报合并且不单独发送）、总扫描读表时按同一名单跳过指定稳定币（非稳定币保留、token 表行不变、专项监控仍覆盖）。
+离线测试覆盖：映射表读写、成交额准入与跌破门槛、审核队列 vs 自动合并、复核队列的同一 30 日成交额过滤（过门槛保留、等于或低于门槛以及无历史不进入复核）、币安 `TRADIFI_PERPETUAL` 按永续上市而交割期货仍排除、批量跳过未上架符号、10% 偏离与「仅一所 / 现货与永续及股票统一对比 / 交割期货不计入」边界、USD 折算、中继白名单拒绝非官方主机、稳定币脱锚监控（计价过滤、United Stables 识别、10 日成交额门槛、5% 对 1 美元与 10% 相对偏离、与总扫描警报合并且不单独发送）、总扫描读表时按同一名单跳过指定稳定币（非稳定币保留、token 表行不变、专项监控仍覆盖）。
 
 ---
 
@@ -412,6 +412,6 @@ python -m depeg_arb probe   # 实盘探测每个场所
 - `mapping.name_price_threshold_bps: 500`（5%，无稳定 ID 时按产品线还原底层 ticker + 官方价兜底，相对组中位数严格小于此值；可并入已有 `asset:` 行）
 - `mapping.cache_dir: cache/update-mappings`（`update-mappings` 拉取缓存根目录；配合 `--from-cache` / `--cache-snapshot` / `--staging-dir`）
 - `volume_filter.total_daily_volume_usd: 1000000`
-- `quotes.stale_after_seconds: 180`
+- `quotes.stale_after_seconds`：已忽略，扫描不再按报价时间过滤
 - `quotes.stable_quotes`：按 1 USD 处理的计价币
 - `stablecoin_monitor`：独立稳定币脱锚监控（ticker 列表、CEX 现货 USDT/USDC/USD、10 日 / 5 万美元门槛、5% 对 1 美元阈值）；总扫描读本地 token 表时按同一 `tickers` 列表排除这些资产

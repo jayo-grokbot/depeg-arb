@@ -91,19 +91,54 @@ def _display_reason(reason: str) -> str:
     return reason or ""
 
 
-def _format_member_price(
-    m: NormalizedQuote, *, indent: str = "    ", group_venues: set[str] | None = None
-) -> str:
+def _member_key(m: NormalizedQuote) -> tuple[str, str, str, str, str]:
+    q = m.quote
+    return (
+        q.venue,
+        q.venue_symbol,
+        q.market_type.value,
+        getattr(q, "chain", None) or "",
+        getattr(q, "pair_address", None) or "",
+    )
+
+
+def _member_display_parts(m: NormalizedQuote) -> tuple[str, str, str, str]:
     q = m.quote
     venue = getattr(q, "venue", "") or ""
     chain = getattr(q, "chain", None) or ""
-    chain_bit = ""
-    if chain and f"@{chain}" not in (q.venue_symbol or ""):
-        chain_bit = f" @{chain}"
+    symbol = q.venue_symbol or ""
+    if chain and f"@{chain}" not in symbol:
+        symbol = f"{symbol} @{chain}"
+    price = "" if m.price_usd is None else str(m.price_usd)
+    return venue, symbol, q.market_type.value, price
+
+
+def _price_column_widths(members: list[NormalizedQuote]) -> tuple[int, int, int, int]:
+    parts = [_member_display_parts(m) for m in members]
+    if not parts:
+        return (0, 0, 0, 0)
     return (
-        f"{indent}{venue} {q.venue_symbol}{chain_bit} {q.market_type.value}  "
-        f"${m.price_usd}  ({q.price_kind.value})"
+        max(len(p[0]) for p in parts),
+        max(len(p[1]) for p in parts),
+        max(len(p[2]) for p in parts),
+        max(len(p[3]) + 1 for p in parts),  # include leading $
     )
+
+
+def _format_member_price(
+    m: NormalizedQuote, *, indent: str = "    ", widths: tuple[int, int, int, int] | None = None
+) -> str:
+    venue, symbol, market, price = _member_display_parts(m)
+    money = f"${price}"
+    if widths is None:
+        return f"{indent}{venue} {symbol} {market}  {money}"
+    wv, ws, wm, wp = widths
+    return f"{indent}{venue:<{wv}}  {symbol:<{ws}}  {market:<{wm}}  {money:>{wp}}"
+
+
+def _format_price_block(members: list[NormalizedQuote], *, indent: str = "    ") -> str:
+    widths = _price_column_widths(members)
+    return "\n".join(_format_member_price(m, indent=indent, widths=widths) for m in members)
 
 
 def _group_members_from_findings(findings: list[DepegFinding]) -> list[NormalizedQuote]:
@@ -112,33 +147,51 @@ def _group_members_from_findings(findings: list[DepegFinding]) -> list[Normalize
     by_key: dict[tuple[str, str, str, str, str], NormalizedQuote] = {}
     for f in chosen:
         for m in (f.outlier, *f.peers):
-            q = m.quote
-            by_key.setdefault((q.venue, q.venue_symbol, q.market_type.value, getattr(q, "chain", None) or "", getattr(q, "pair_address", None) or ""), m)
+            by_key.setdefault(_member_key(m), m)
     return sorted(
         by_key.values(),
-        key=lambda m: (m.quote.venue, m.quote.venue_symbol, m.quote.market_type.value),
+        key=lambda m: (m.quote.venue, m.quote.venue_symbol, m.quote.market_type.value, getattr(m.quote, "chain", None) or ""),
     )
+
+
+def _ordered_group_members(findings: list[DepegFinding]) -> list[NormalizedQuote]:
+    """List comparison prices. Depegged quotes first when there are more than two."""
+    members = _group_members_from_findings(findings)
+    if len(members) <= 2:
+        return members
+    by_key = {_member_key(m): m for m in members}
+    depeg_best: dict[tuple[str, str, str, str, str], Decimal] = {}
+    for f in findings:
+        if f.alert_class != AlertClass.DEPEG:
+            continue
+        key = _member_key(f.outlier)
+        if key not in by_key:
+            continue
+        prev = depeg_best.get(key)
+        if prev is None or f.deviation_bps > prev:
+            depeg_best[key] = f.deviation_bps
+    if not depeg_best:
+        best = max(findings, key=lambda f: f.deviation_bps)
+        key = _member_key(best.outlier)
+        if key in by_key:
+            depeg_best[key] = best.deviation_bps
+    head = [by_key[key] for key, _ in sorted(depeg_best.items(), key=lambda item: -item[1])]
+    head_keys = {_member_key(m) for m in head}
+    tail = [m for m in members if _member_key(m) not in head_keys]
+    return head + tail
 
 
 def format_alert(finding: DepegFinding, scanned_at: datetime, timezone_name: str) -> str:
-    q = finding.outlier.quote
-    price = finding.outlier.price_usd
     pct = finding.deviation_ratio * Decimal(100)
     thresh_pct = finding.threshold_bps / Decimal(100)
     when = scanned_at.strftime("%Y-%m-%d %H:%M:%S")
-    group = _group_members_from_findings([finding])
-    group_venues = {m.quote.venue for m in group}
-    price_block = "\n".join(
-        _format_member_price(m, indent="    ", group_venues=group_venues) for m in group
-    )
-    venue = q.venue or ""
+    group = _ordered_group_members([finding])
+    price_block = _format_price_block(group, indent="    ")
     return (
         f"[预警] {when} {timezone_name}  {finding.alert_class.value.upper()}  {finding.canonical_id}\n"
-        f"  偏离平台: {venue} {q.venue_symbol} {q.market_type.value}  "
-        f"${price}  ({q.price_kind.value})\n"
-        f"  对照: {finding.reference_label}  ${finding.reference_usd}\n"
-        f"  偏离: {pct:.2f}%  (阈值 {thresh_pct:.2f}%)\n"
-        f"  本组对比价格:\n{price_block}\n"
+        f"{price_block}\n"
+        f"  偏离: {pct:.2f}%  (阈值 {thresh_pct:.2f}%)  "
+        f"对照 {finding.reference_label} ${finding.reference_usd}\n"
         f"  原因: {_display_reason(finding.reason)}"
     )
 
@@ -384,25 +437,48 @@ def _format_fetch_errors(errors) -> str | None:
     )
 
 
-def format_scan_report(report: ScanReport, *, also_basis: bool = True) -> str:
+def printable_alert_findings(report: ScanReport, *, also_basis: bool = True) -> list[DepegFinding]:
+    """Findings that would appear in the user-visible report (skip-list omitted)."""
+    skip_ids = {str(x) for x in (getattr(report, "alert_skip_canonical_ids", None) or [])}
+    eligible = [f for f in report.findings if f.alert_class in _wanted_classes(also_basis)]
+    return [f for f in eligible if f.canonical_id not in skip_ids]
+
+
+def has_printable_alerts(report: ScanReport, *, also_basis: bool = True) -> bool:
+    return bool(printable_alert_findings(report, also_basis=also_basis))
+
+
+def format_scan_report(
+    report: ScanReport,
+    *,
+    also_basis: bool = True,
+    findings: list[DepegFinding] | None = None,
+) -> str:
     """Final warning text for a scan (stdout + a single log record).
 
     Findings stay grouped by canonical_id. DEPEG and REFERENCE for the same
     venue/symbol appear together under that token, not as two top-level alarms.
     Skip-list tokens are omitted from this text; the structured findings in
     the JSON report are unchanged. If there is nothing to warn about, this
-    returns an empty string (no heartbeat). Fetch errors are still returned
-    so the scan can print an actionable reminder.
+    returns a short 本轮没有预警 line (and any fetch-error reminder), so the
+    log is never completely silent after a finished round.
+
+    Pass ``findings`` to format a pre-filtered subset (e.g. after 12-hour
+    dedup) without mutating the report. ``None`` uses printable findings.
     """
-    skip_ids = {str(x) for x in (getattr(report, "alert_skip_canonical_ids", None) or [])}
-    eligible = [f for f in report.findings if f.alert_class in _wanted_classes(also_basis)]
-    shown = [f for f in eligible if f.canonical_id not in skip_ids]
+    shown = (
+        list(findings)
+        if findings is not None
+        else printable_alert_findings(report, also_basis=also_basis)
+    )
     when = report.scanned_at.strftime("%Y-%m-%d %H:%M:%S")
     tz = report.timezone
     err_line = _format_fetch_errors(report.fetch_errors)
 
     if not shown:
-        return err_line or ""
+        if err_line:
+            return "本轮没有预警\n" + err_line
+        return "本轮没有预警"
 
     lines: list[str] = [f"======== 扫描预警 {when} {tz} ========"]
     if err_line:
@@ -416,12 +492,11 @@ def format_scan_report(report: ScanReport, *, also_basis: bool = True) -> str:
 
     for cid in cids:
         lines.append(f"【{cid}】")
-        group = _group_members_from_findings(by_cid[cid])
-        group_venues = {m.quote.venue for m in group}
+        group = _ordered_group_members(by_cid[cid])
         if group:
-            lines.append("  本组对比价格:")
+            widths = _price_column_widths(group)
             for m in group:
-                lines.append(_format_member_price(m, indent="    ", group_venues=group_venues))
+                lines.append(_format_member_price(m, indent="  ", widths=widths))
         by_quote: dict[tuple[str, str, str, str], list[DepegFinding]] = defaultdict(list)
         for f in by_cid[cid]:
             q = f.outlier.quote
@@ -432,16 +507,8 @@ def format_scan_report(report: ScanReport, *, also_basis: bool = True) -> str:
             reverse=True,
         )
         for key in quote_keys:
-            items = by_quote[key]
-            f0 = items[0]
-            q = f0.outlier.quote
-            price = f0.outlier.price_usd
-            venue = q.venue or ""
-            lines.append(
-                f"  {venue} {q.venue_symbol} {q.market_type.value}  ${price}  ({q.price_kind.value})"
-            )
             items_sorted = sorted(
-                items,
+                by_quote[key],
                 key=lambda f: (_CLASS_ORDER.get(f.alert_class, 9), -f.deviation_bps),
             )
             for f in items_sorted:
@@ -458,9 +525,10 @@ def format_scan_report(report: ScanReport, *, also_basis: bool = True) -> str:
 
 
 def print_report(report: ScanReport, *, also_basis: bool = True) -> list[str]:
-    """Write the final warning (or a fetch-error reminder) to stdout and the log.
+    """Write the final warning, or a no-alert line, to stdout and the log.
 
-    If the scan has no alerts and no fetch errors, print nothing.
+    A finished round always prints something: either the alert block, or
+    本轮没有预警 plus any fetch-error reminder.
     """
     text = format_scan_report(report, also_basis=also_basis)
     if text:
